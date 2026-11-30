@@ -1,0 +1,588 @@
+#include "GeoIPComponent.h"
+#include <amx/amx.h>
+#include <limits>
+#include <pawn-natives/NativeFunc.hpp>
+
+#undef SCRIPT_API__DEFAULT_RETURN_cell
+#define SCRIPT_API__DEFAULT_RETURN_cell(...) return (std::numeric_limits<cell>::min)()
+#undef SCRIPT_API__DEFAULT_RETURN_float
+#define SCRIPT_API__DEFAULT_RETURN_float(...) return (std::numeric_limits<float>::quiet_NaN)()
+
+SCRIPT_API(IsGeoIPDatabaseLoaded, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsGeoIPDatabaseLoaded called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->isDatabaseLoaded();
+}
+
+SCRIPT_API(ReloadGeoIPDatabase, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ReloadGeoIPDatabase called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->reloadDatabase();
+}
+
+SCRIPT_API(GetPlayerCountryStatus, int(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerCountryStatus called without a loaded GeoIPComponent");
+		}
+		return static_cast<int>(GeoIPProtocol::CountryStatus::Unavailable);
+	}
+	return static_cast<int>(comp->getPlayerCountryStatus(static_cast<uint16_t>(player.getID())));
+}
+
+SCRIPT_API(GetPlayerCountryCode, bool(IPlayer& player, std::string& code, int len))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerCountryCode called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	std::string res;
+	if (comp->getPlayerCountryCode(static_cast<uint16_t>(player.getID()), res)) {
+		code = res;
+		return true;
+	}
+	return false;
+}
+
+SCRIPT_API(GetPlayerCountryName, bool(IPlayer& player, std::string& name, int len))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerCountryName called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	std::string res;
+	if (comp->getPlayerCountryName(static_cast<uint16_t>(player.getID()), res)) {
+		name = res;
+		return true;
+	}
+	return false;
+}
+
+SCRIPT_API(SetPlayerCountry, bool(IPlayer& player, const std::string& code, const std::string& name))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerCountry called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->setPlayerCountry(static_cast<uint16_t>(player.getID()), code, name);
+}
+
+SCRIPT_API(ShowPlayerScoreboard, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ShowPlayerScoreboard called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->showPlayerScoreboard(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(HidePlayerScoreboard, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] HidePlayerScoreboard called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->hidePlayerScoreboard(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(TogglePlayerScoreboard, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] TogglePlayerScoreboard called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->togglePlayerScoreboard(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardDisabled, bool(IPlayer& player, bool disabled))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp)
+		return false;
+	if (ICore* core = comp->getCore()) {
+		core->logLn(LogLevel::Message, "[Scoreboard] native SetPlayerScoreboardDisabled(playerid=%d, disabled=%d)", player.getID(), disabled ? 1 : 0);
+	}
+	return comp->setPlayerScoreboardDisabled(static_cast<uint16_t>(player.getID()), disabled);
+}
+
+SCRIPT_API(IsPlayerScoreboardDisabled, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsPlayerScoreboardDisabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->isPlayerScoreboardDisabled(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardEnabled, bool(IPlayer& player, int enabledValue))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	ICore* core = comp->getCore();
+	const bool enabled = enabledValue != 0;
+	const uint16_t playerId = static_cast<uint16_t>(player.getID());
+	if (core) {
+		core->logLn(LogLevel::Message, "[Scoreboard] native SetPlayerScoreboardEnabled(playerid=%u, raw_enabled=%d, enabled=%d)", static_cast<unsigned>(playerId), enabledValue, enabled ? 1 : 0);
+	}
+	return comp->setPlayerScoreboardEnabled(playerId, enabled);
+}
+
+SCRIPT_API(IsPlayerScoreboardEnabled, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsPlayerScoreboardEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->isPlayerScoreboardEnabled(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardTitle, bool(IPlayer& player, const std::string& title))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardTitle called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->setPlayerScoreboardTitle(static_cast<uint16_t>(player.getID()), title);
+}
+
+SCRIPT_API(GetPlayerScoreboardTitle, bool(IPlayer& player, std::string& title, int len))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerScoreboardTitle called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	std::string res;
+	if (comp->getPlayerScoreboardTitle(static_cast<uint16_t>(player.getID()), res)) {
+		title = res;
+		return true;
+	}
+	return false;
+}
+
+SCRIPT_API(ResetPlayerScoreboardTitle, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ResetPlayerScoreboardTitle called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->resetPlayerScoreboardTitle(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardFlagsVisible, bool(IPlayer& player, bool visible))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardFlagsVisible called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->setPlayerScoreboardFlagsVisible(static_cast<uint16_t>(player.getID()), visible);
+}
+
+SCRIPT_API(ArePlayerScoreboardFlagsVisible, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ArePlayerScoreboardFlagsVisible called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->arePlayerScoreboardFlagsVisible(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardHoldMode, bool(IPlayer& player, bool hold))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardHoldMode called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	return comp->setPlayerScoreboardHoldMode(static_cast<uint16_t>(player.getID()), hold);
+}
+
+SCRIPT_API(IsPlayerScoreboardHoldMode, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsPlayerScoreboardHoldMode called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isPlayerScoreboardHoldMode(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(HidePlayerScoreboardRow, bool(IPlayer& player, int targetid, bool hide))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] HidePlayerScoreboardRow called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->hidePlayerScoreboardRow(static_cast<uint16_t>(player.getID()), static_cast<uint16_t>(targetid), hide);
+}
+
+SCRIPT_API(IsPlayerScoreboardRowHidden, bool(IPlayer& player, int targetid))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsPlayerScoreboardRowHidden called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isPlayerScoreboardRowHidden(static_cast<uint16_t>(player.getID()), static_cast<uint16_t>(targetid));
+}
+
+SCRIPT_API(ClearPlayerScoreboardHiddenRows, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ClearPlayerScoreboardHiddenRows called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->clearPlayerScoreboardHiddenRows(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardHostname, bool(IPlayer& player, const std::string& hostname))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardHostname called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setPlayerScoreboardHostname(static_cast<uint16_t>(player.getID()), hostname);
+}
+
+SCRIPT_API(GetPlayerScoreboardHostname, bool(IPlayer& player, std::string& hostname, int len))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerScoreboardHostname called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	std::string res;
+	if (comp->getPlayerScoreboardHostname(static_cast<uint16_t>(player.getID()), res)) {
+		hostname = res;
+		return true;
+	}
+	return false;
+}
+
+SCRIPT_API(ResetPlayerScoreboardHostname, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ResetPlayerScoreboardHostname called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->resetPlayerScoreboardHostname(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(RefreshPlayerScoreboard, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] RefreshPlayerScoreboard called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->refreshPlayerScoreboard(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetPlayerScoreboardClickEnabled, bool(IPlayer& player, bool enabled))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardClickEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setPlayerScoreboardClickEnabled(static_cast<uint16_t>(player.getID()), enabled);
+}
+
+SCRIPT_API(IsPlayerScoreboardClickEnabled, bool(IPlayer& player))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsPlayerScoreboardClickEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isPlayerScoreboardClickEnabled(static_cast<uint16_t>(player.getID()));
+}
+
+SCRIPT_API(SetDefaultScoreboardClickEnabled, bool(bool enabled))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardClickEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setDefaultScoreboardClickEnabled(enabled);
+}
+
+SCRIPT_API(IsDefaultScoreboardClickEnabled, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsDefaultScoreboardClickEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isDefaultScoreboardClickEnabled();
+}
+
+SCRIPT_API(SetDefaultScoreboardDisabled, bool(bool disabled))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardDisabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setDefaultScoreboardDisabled(disabled);
+}
+
+SCRIPT_API(IsDefaultScoreboardDisabled, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsDefaultScoreboardDisabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isDefaultScoreboardDisabled();
+}
+
+SCRIPT_API(SetDefaultScoreboardEnabled, bool(bool enabled))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	ICore* core = comp->getCore();
+	if (core) {
+		core->logLn(LogLevel::Message, "[Scoreboard] native SetDefaultScoreboardEnabled(enabled=%d)", enabled ? 1 : 0);
+	}
+	return comp->setDefaultScoreboardEnabled(enabled);
+}
+
+SCRIPT_API(IsDefaultScoreboardEnabled, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsDefaultScoreboardEnabled called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isDefaultScoreboardEnabled();
+}
+
+SCRIPT_API(SetDefaultScoreboardFlagsVisible, bool(bool visible))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardFlagsVisible called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setDefaultScoreboardFlagsVisible(visible);
+}
+
+SCRIPT_API(AreDefaultScoreboardFlagsVisible, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] AreDefaultScoreboardFlagsVisible called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->areDefaultScoreboardFlagsVisible();
+}
+
+SCRIPT_API(SetDefaultScoreboardHoldMode, bool(bool hold))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardHoldMode called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setDefaultScoreboardHoldMode(hold);
+}
+
+SCRIPT_API(IsDefaultScoreboardHoldMode, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] IsDefaultScoreboardHoldMode called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->isDefaultScoreboardHoldMode();
+}
+
+SCRIPT_API(SetDefaultScoreboardTitle, bool(const std::string& title))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardTitle called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setDefaultScoreboardTitle(title);
+}
+
+SCRIPT_API(GetDefaultScoreboardTitle, bool(std::string& title, int len))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetDefaultScoreboardTitle called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	std::string res;
+	if (comp->getDefaultScoreboardTitle(res)) {
+		title = res;
+		return true;
+	}
+	return false;
+}
+
+SCRIPT_API(ResetDefaultScoreboardTitle, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ResetDefaultScoreboardTitle called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->resetDefaultScoreboardTitle();
+}
+
+SCRIPT_API(SetDefaultScoreboardHostname, bool(const std::string& hostname))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] SetDefaultScoreboardHostname called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->setDefaultScoreboardHostname(hostname);
+}
+
+SCRIPT_API(GetDefaultScoreboardHostname, bool(std::string& hostname, int len))
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] GetDefaultScoreboardHostname called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+	std::string res;
+	if (comp->getDefaultScoreboardHostname(res)) {
+		hostname = res;
+		return true;
+	}
+	return false;
+}
+
+SCRIPT_API(ResetDefaultScoreboardHostname, bool())
+{
+	auto* comp = GeoIPComponent::get();
+	if (!comp) {
+		if (ICore* core = GeoIPComponent::getCore()) {
+			core->logLn(LogLevel::Error, "[Scoreboard] ResetDefaultScoreboardHostname called without a loaded GeoIPComponent");
+		}
+		return false;
+	}
+    return comp->resetDefaultScoreboardHostname();
+}
