@@ -29,7 +29,7 @@ native bool:ReloadGeoIPDatabase();
  * @param playerid The player ID.
  * @return One of GEOIP_STATUS_* constants.
  */
-native GetPlayerCountryStatus(playerid);
+native GetPlayerScoreboardCountryStatus(playerid);
 
 /**
  * Gets the 2-letter ISO country code of a player.
@@ -38,7 +38,7 @@ native GetPlayerCountryStatus(playerid);
  * @param max_len Maximum length of output buffer.
  * @return true on success, false otherwise.
  */
-native bool:GetPlayerCountryCode(playerid, code[], max_len = sizeof(code));
+native bool:GetPlayerScoreboardCountryCode(playerid, code[], max_len = sizeof(code));
 
 /**
  * Gets the full English country name of a player.
@@ -47,7 +47,7 @@ native bool:GetPlayerCountryCode(playerid, code[], max_len = sizeof(code));
  * @param max_len Maximum length of output buffer.
  * @return true on success, false otherwise.
  */
-native bool:GetPlayerCountryName(playerid, name[], max_len = sizeof(name));
+native bool:GetPlayerScoreboardCountryName(playerid, name[], max_len = sizeof(name));
 
 /**
  * Manually sets and broadcasts a player's country code and country name.
@@ -56,7 +56,7 @@ native bool:GetPlayerCountryName(playerid, name[], max_len = sizeof(name));
  * @param name Full country name.
  * @return true on success, false otherwise.
  */
-native bool:SetPlayerCountry(playerid, const code[], const name[]);
+native bool:SetPlayerScoreboardCountry(playerid, const code[], const name[]);
 
 // ============================================================================
 // Scoreboard Control Natives (Per Player)

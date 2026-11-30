@@ -808,11 +808,11 @@ void ScoreboardComponent::pushScoreboardState(IPlayer& peer)
 	}
 }
 
-	// ============================================================================
-	// Scoreboard Control - Per Player
-	// ============================================================================
+// ============================================================================
+// Scoreboard Control - Per Player
+// ============================================================================
 
-	bool ScoreboardComponent::showPlayerScoreboard(uint16_t playerId)
+bool ScoreboardComponent::showPlayerScoreboard(uint16_t playerId)
 {
 	if (!isPlayerScoreboardEnabled(playerId))
 		return false;

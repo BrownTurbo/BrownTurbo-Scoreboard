@@ -32,24 +32,24 @@ SCRIPT_API(ReloadGeoIPDatabase, bool())
 	return comp->reloadDatabase();
 }
 
-SCRIPT_API(GetPlayerCountryStatus, int(IPlayer& player))
+SCRIPT_API(GetPlayerScoreboardCountryStatus, int(IPlayer& player))
 {
 	auto* comp = ScoreboardComponent::get();
 	if (!comp) {
 		if (ICore* core = ScoreboardComponent::getCore()) {
-			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerCountryStatus called without a loaded ScoreboardComponent");
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerScoreboardCountryStatus called without a loaded ScoreboardComponent");
 		}
 		return static_cast<int>(GeoIPProtocol::CountryStatus::Unavailable);
 	}
 	return static_cast<int>(comp->getPlayerCountryStatus(static_cast<uint16_t>(player.getID())));
 }
 
-SCRIPT_API(GetPlayerCountryCode, bool(IPlayer& player, std::string& code, int len))
+SCRIPT_API(GetPlayerScoreboardCountryCode, bool(IPlayer& player, std::string& code, int len))
 {
 	auto* comp = ScoreboardComponent::get();
 	if (!comp) {
 		if (ICore* core = ScoreboardComponent::getCore()) {
-			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerCountryCode called without a loaded ScoreboardComponent");
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerScoreboardCountryCode called without a loaded ScoreboardComponent");
 		}
 		return false;
 	}
@@ -61,12 +61,12 @@ SCRIPT_API(GetPlayerCountryCode, bool(IPlayer& player, std::string& code, int le
 	return false;
 }
 
-SCRIPT_API(GetPlayerCountryName, bool(IPlayer& player, std::string& name, int len))
+SCRIPT_API(GetPlayerScoreboardCountryName, bool(IPlayer& player, std::string& name, int len))
 {
 	auto* comp = ScoreboardComponent::get();
 	if (!comp) {
 		if (ICore* core = ScoreboardComponent::getCore()) {
-			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerCountryName called without a loaded ScoreboardComponent");
+			core->logLn(LogLevel::Error, "[Scoreboard] GetPlayerScoreboardCountryName called without a loaded ScoreboardComponent");
 		}
 		return false;
 	}
@@ -78,12 +78,12 @@ SCRIPT_API(GetPlayerCountryName, bool(IPlayer& player, std::string& name, int le
 	return false;
 }
 
-SCRIPT_API(SetPlayerCountry, bool(IPlayer& player, const std::string& code, const std::string& name))
+SCRIPT_API(SetPlayerScoreboardCountry, bool(IPlayer& player, const std::string& code, const std::string& name))
 {
 	auto* comp = ScoreboardComponent::get();
 	if (!comp) {
 		if (ICore* core = ScoreboardComponent::getCore()) {
-			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerCountry called without a loaded ScoreboardComponent");
+			core->logLn(LogLevel::Error, "[Scoreboard] SetPlayerScoreboardCountry called without a loaded ScoreboardComponent");
 		}
 		return false;
 	}
