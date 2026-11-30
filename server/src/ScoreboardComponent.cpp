@@ -80,7 +80,7 @@ void ScoreboardComponent::onAmxLoad(IPawnScript& script)
 
 void ScoreboardComponent::onAmxUnload(IPawnScript& script)
 {
-	(void)script;
+	/* */
 }
 
 void ScoreboardComponent::onPlayerConnect(IPlayer& peer)
