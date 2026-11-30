@@ -45,7 +45,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "component MUST be compiled as 32-bit (x86).")
 endif()
 #==============================================================================#
-add_library(${PLUGIN_NAME} SHARED src/GeoIPComponent.cpp src/ScoreboardNatives.cpp)
+add_library(${PLUGIN_NAME} SHARED src/ScoreboardComponent.cpp src/ScoreboardNatives.cpp)
 target_compile_features(${PLUGIN_NAME} PRIVATE cxx_std_20)
 
 target_include_directories(${PLUGIN_NAME} PRIVATE
