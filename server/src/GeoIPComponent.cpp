@@ -2,7 +2,7 @@
 #pragma warning(disable : 4820 4625 5026 4626 5027 4464 4365 4514 5045)
 #endif
 
-#include "GeoIPComponent.h"
+#include "ScoreboardComponent.h"
 
 #include <pawn-natives/NativeFunc.hpp>
 #define PAWN_NATIVES_HAS_FUNC
@@ -13,14 +13,14 @@
 ICore* core_ {};
 IPawnComponent* pawn_component_ {};
 
-StringView GeoIPComponent::componentName() const { return "BrownTurbo-Scoreboard"; }
+StringView ScoreboardComponent::componentName() const { return "BrownTurbo-Scoreboard"; }
 
-SemanticVersion GeoIPComponent::componentVersion() const
+SemanticVersion ScoreboardComponent::componentVersion() const
 {
 	return SemanticVersion(PLUGIN_VERSION_MAJOR, PLUGIN_VERSION_MINOR, PLUGIN_VERSION_PATCH, PLUGIN_VERSION_BUILD);
 }
 
-void GeoIPComponent::onLoad(ICore* c)
+void ScoreboardComponent::onLoad(ICore* c)
 {
 	core_ = c;
 	getCore() = c;
@@ -31,7 +31,7 @@ void GeoIPComponent::onLoad(ICore* c)
 	core_->logLn(LogLevel::Message, " ");
 	core_->logLn(LogLevel::Message, " =======================================================================");
 	core_->logLn(LogLevel::Message,
-		"  GeoIPComponent %d.%d.%d.%d-%s by Zorono loaded!",
+		"  ScoreboardComponent %d.%d.%d.%d-%s by Zorono loaded!",
 		PLUGIN_VERSION_MAJOR, PLUGIN_VERSION_MINOR, PLUGIN_VERSION_PATCH, PLUGIN_VERSION_BUILD, PLUGIN_PHASE);
 	core_->logLn(LogLevel::Message, " =======================================================================");
 	core_->logLn(LogLevel::Message, " ");
@@ -39,7 +39,7 @@ void GeoIPComponent::onLoad(ICore* c)
 	loadDatabase();
 }
 
-void GeoIPComponent::onInit(IComponentList* components)
+void ScoreboardComponent::onInit(IComponentList* components)
 {
 	StringView name = componentName();
 	pawn_component_ = components->queryComponent<IPawnComponent>();
@@ -62,7 +62,7 @@ void GeoIPComponent::onInit(IComponentList* components)
 	core_->addPerRPCInEventHandler<ScoreboardProtocol::ControlRpcId>(this);
 }
 
-void GeoIPComponent::onReady()
+void ScoreboardComponent::onReady()
 {
 	if (!isDatabaseLoaded()) {
 		loadDatabase();
@@ -70,7 +70,7 @@ void GeoIPComponent::onReady()
 	core_->logLn(LogLevel::Message, "[ScoreboardGeoIP] onReady: Initialized with database status: %s", isDatabaseLoaded() ? "Loaded" : "Not Loaded");
 }
 
-void GeoIPComponent::onAmxLoad(IPawnScript& script)
+void ScoreboardComponent::onAmxLoad(IPawnScript& script)
 {
 	AMX* amx = static_cast<AMX*>(script.GetAMX());
 	if (amx != nullptr) {
@@ -78,12 +78,12 @@ void GeoIPComponent::onAmxLoad(IPawnScript& script)
 	}
 }
 
-void GeoIPComponent::onAmxUnload(IPawnScript& script)
+void ScoreboardComponent::onAmxUnload(IPawnScript& script)
 {
 	(void)script;
 }
 
-void GeoIPComponent::onPlayerConnect(IPlayer& peer)
+void ScoreboardComponent::onPlayerConnect(IPlayer& peer)
 {
 	if (!core_)
 		return;
@@ -140,7 +140,7 @@ void GeoIPComponent::onPlayerConnect(IPlayer& peer)
 	pushScoreboardState(peer);
 }
 
-void GeoIPComponent::onPlayerDisconnect(IPlayer& peer, PeerDisconnectReason)
+void ScoreboardComponent::onPlayerDisconnect(IPlayer& peer, PeerDisconnectReason)
 {
 	uint16_t pid = static_cast<uint16_t>(peer.getID());
 	{
@@ -153,7 +153,7 @@ void GeoIPComponent::onPlayerDisconnect(IPlayer& peer, PeerDisconnectReason)
 	}
 }
 
-bool GeoIPComponent::onReceive(IPlayer& peer, NetworkBitStream& bs)
+bool ScoreboardComponent::onReceive(IPlayer& peer, NetworkBitStream& bs)
 {
 	uint32_t magic = 0;
 	uint8_t version = 0;
@@ -339,7 +339,7 @@ static Span<uint8_t> bitSpan(std::vector<uint8_t>& payload)
 	return Span<uint8_t>(payload.data(), payload.size() * 8);
 }
 
-void GeoIPComponent::loadDatabase()
+void ScoreboardComponent::loadDatabase()
 {
 	std::error_code error;
 	const std::filesystem::path absolutePath = std::filesystem::absolute(std::filesystem::path("scriptfiles/GeoIP/GeoLite-Country.db"), error);
@@ -375,7 +375,7 @@ void GeoIPComponent::loadDatabase()
 	core_->logLn(LogLevel::Message, "Scoreboard GeoIP: loaded SQLite database '%s' (%u IPv4/IPv6 blocks, %u locations)", absolutePath.string().c_str(), static_cast<unsigned>(blocks.size()), static_cast<unsigned>(locations.size()));
 }
 
-bool GeoIPComponent::loadLocations(sqlite3* database)
+bool ScoreboardComponent::loadLocations(sqlite3* database)
 {
 	sqlite3_stmt* statement = nullptr;
 	const char* sql = "SELECT geoname_id, country_iso_code, country_name FROM \"Locations\" WHERE locale_code = 'en'";
@@ -411,7 +411,7 @@ bool GeoIPComponent::loadLocations(sqlite3* database)
 	return !locations.empty();
 }
 
-bool GeoIPComponent::loadBlocks(sqlite3* database, const char* table, bool ipv6)
+bool ScoreboardComponent::loadBlocks(sqlite3* database, const char* table, bool ipv6)
 {
 	const std::string sql = std::string("SELECT network, geoname_id, registered_country_geoname_id FROM ") + table;
 	sqlite3_stmt* statement = nullptr;
@@ -445,7 +445,7 @@ bool GeoIPComponent::loadBlocks(sqlite3* database, const char* table, bool ipv6)
 	return true;
 }
 
-bool GeoIPComponent::lookupPlayerCountry(const IPlayer& peer, Country& country)
+bool ScoreboardComponent::lookupPlayerCountry(const IPlayer& peer, Country& country)
 {
 	IpAddress address;
 	if (!parseAddress(peer.getNetworkData().networkID.address, address))
@@ -507,7 +507,7 @@ static bool isPrivateOrLocalAddress(const PeerAddress& address)
 	return unspecified || loopback || uniqueLocal || linkLocal || multicast || ipv4Compatible;
 }
 
-Country GeoIPComponent::resolvePlayerCountry(const IPlayer& peer)
+Country ScoreboardComponent::resolvePlayerCountry(const IPlayer& peer)
 {
 	Country country;
 	const PeerAddress& address = peer.getNetworkData().networkID.address;
@@ -523,7 +523,7 @@ Country GeoIPComponent::resolvePlayerCountry(const IPlayer& peer)
 	return country;
 }
 
-void GeoIPComponent::sendCountry(IPlayer& recipient, uint16_t playerId, const Country& country)
+void ScoreboardComponent::sendCountry(IPlayer& recipient, uint16_t playerId, const Country& country)
 {
 	auto payload = serializeCountry(playerId, country);
 	if (!recipient.sendRPC(GeoIPProtocol::PlayerCountryRpcId, bitSpan(payload), 0) && core_) {
@@ -532,7 +532,7 @@ void GeoIPComponent::sendCountry(IPlayer& recipient, uint16_t playerId, const Co
 	}
 }
 
-void GeoIPComponent::broadcastCountry(INetwork& network, uint16_t playerId, const Country& country)
+void ScoreboardComponent::broadcastCountry(INetwork& network, uint16_t playerId, const Country& country)
 {
 	auto payload = serializeCountry(playerId, country);
 	if (!network.broadcastRPC(GeoIPProtocol::PlayerCountryRpcId, bitSpan(payload), 0) && core_) {
@@ -541,7 +541,7 @@ void GeoIPComponent::broadcastCountry(INetwork& network, uint16_t playerId, cons
 	}
 }
 
-void GeoIPComponent::onFree(IComponent* component)
+void ScoreboardComponent::onFree(IComponent* component)
 {
 	if (component == pawn_component_)
 		pawn_component_ = nullptr;
@@ -554,23 +554,23 @@ void GeoIPComponent::onFree(IComponent* component)
 	}
 }
 
-void GeoIPComponent::reset() { }
+void ScoreboardComponent::reset() { }
 
-void GeoIPComponent::free() { delete this; }
+void ScoreboardComponent::free() { delete this; }
 
-ICore*& GeoIPComponent::getCore()
+ICore*& ScoreboardComponent::getCore()
 {
 	static ICore* core {};
 	return core;
 }
 
-GeoIPComponent*& GeoIPComponent::get()
+ScoreboardComponent*& ScoreboardComponent::get()
 {
-	static GeoIPComponent* component {};
+	static ScoreboardComponent* component {};
 	return component;
 }
 
-void GeoIPComponent::onTick(Microseconds elapsed, TimePoint now)
+void ScoreboardComponent::onTick(Microseconds elapsed, TimePoint now)
 {
     /* */
 }
@@ -579,19 +579,19 @@ void GeoIPComponent::onTick(Microseconds elapsed, TimePoint now)
 // Database & Lookup Methods
 // ============================================================================
 
-bool GeoIPComponent::isDatabaseLoaded() const
+bool ScoreboardComponent::isDatabaseLoaded() const
 {
 	std::lock_guard<std::mutex> lock(countriesMutex);
 	return !blocks.empty() && !locations.empty();
 }
 
-bool GeoIPComponent::reloadDatabase()
+bool ScoreboardComponent::reloadDatabase()
 {
 	loadDatabase();
 	return isDatabaseLoaded();
 }
 
-GeoIPProtocol::CountryStatus GeoIPComponent::getPlayerCountryStatus(uint16_t playerId)
+GeoIPProtocol::CountryStatus ScoreboardComponent::getPlayerCountryStatus(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(countriesMutex);
 	auto it = countries.find(playerId);
@@ -601,7 +601,7 @@ GeoIPProtocol::CountryStatus GeoIPComponent::getPlayerCountryStatus(uint16_t pla
 	return GeoIPProtocol::CountryStatus::Unavailable;
 }
 
-bool GeoIPComponent::getPlayerCountryCode(uint16_t playerId, std::string& outCode)
+bool ScoreboardComponent::getPlayerCountryCode(uint16_t playerId, std::string& outCode)
 {
 	std::lock_guard<std::mutex> lock(countriesMutex);
 	auto it = countries.find(playerId);
@@ -612,7 +612,7 @@ bool GeoIPComponent::getPlayerCountryCode(uint16_t playerId, std::string& outCod
 	return false;
 }
 
-bool GeoIPComponent::getPlayerCountryName(uint16_t playerId, std::string& outName)
+bool ScoreboardComponent::getPlayerCountryName(uint16_t playerId, std::string& outName)
 {
 	std::lock_guard<std::mutex> lock(countriesMutex);
 	auto it = countries.find(playerId);
@@ -623,7 +623,7 @@ bool GeoIPComponent::getPlayerCountryName(uint16_t playerId, std::string& outNam
 	return false;
 }
 
-bool GeoIPComponent::setPlayerCountry(uint16_t playerId, const std::string& code, const std::string& name)
+bool ScoreboardComponent::setPlayerCountry(uint16_t playerId, const std::string& code, const std::string& name)
 {
 	Country country;
 	country.status = GeoIPProtocol::CountryStatus::Country;
@@ -662,7 +662,7 @@ static std::vector<uint8_t> serializeControl(ScoreboardProtocol::Action action, 
 	return payload;
 }
 
-bool GeoIPComponent::sendScoreboardControl(IPlayer& player, ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra)
+bool ScoreboardComponent::sendScoreboardControl(IPlayer& player, ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra)
 {
 	auto payload = serializeControl(action, extra);
 	const bool ok = player.sendRPC(ScoreboardProtocol::ControlRpcId, bitSpan(payload), 0);
@@ -673,7 +673,7 @@ bool GeoIPComponent::sendScoreboardControl(IPlayer& player, ScoreboardProtocol::
 	return ok;
 }
 
-bool GeoIPComponent::sendScoreboardControl(uint16_t playerId, ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra)
+bool ScoreboardComponent::sendScoreboardControl(uint16_t playerId, ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra)
 {
 	if (!core_)
 		return false;
@@ -686,7 +686,7 @@ bool GeoIPComponent::sendScoreboardControl(uint16_t playerId, ScoreboardProtocol
 	return sendScoreboardControl(*player, action, extra);
 }
 
-void GeoIPComponent::pushScoreboardState(IPlayer& peer)
+void ScoreboardComponent::pushScoreboardState(IPlayer& peer)
 {
 	const uint16_t playerId = static_cast<uint16_t>(peer.getID());
 
@@ -812,26 +812,26 @@ void GeoIPComponent::pushScoreboardState(IPlayer& peer)
 	// Scoreboard Control - Per Player
 	// ============================================================================
 
-	bool GeoIPComponent::showPlayerScoreboard(uint16_t playerId)
+	bool ScoreboardComponent::showPlayerScoreboard(uint16_t playerId)
 {
 	if (!isPlayerScoreboardEnabled(playerId))
 		return false;
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Show);
 }
 
-bool GeoIPComponent::hidePlayerScoreboard(uint16_t playerId)
+bool ScoreboardComponent::hidePlayerScoreboard(uint16_t playerId)
 {
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Hide);
 }
 
-bool GeoIPComponent::togglePlayerScoreboard(uint16_t playerId)
+bool ScoreboardComponent::togglePlayerScoreboard(uint16_t playerId)
 {
 	if (!isPlayerScoreboardEnabled(playerId))
 		return false;
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Show);
 }
 
-bool GeoIPComponent::setPlayerScoreboardDisabled(uint16_t playerId, bool disabled)
+bool ScoreboardComponent::setPlayerScoreboardDisabled(uint16_t playerId, bool disabled)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -840,14 +840,14 @@ bool GeoIPComponent::setPlayerScoreboardDisabled(uint16_t playerId, bool disable
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetDisabled, { static_cast<uint8_t>(disabled ? 1 : 0) });
 }
 
-bool GeoIPComponent::isPlayerScoreboardDisabled(uint16_t playerId)
+bool ScoreboardComponent::isPlayerScoreboardDisabled(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
 	return (it != playerStates.end()) ? it->second.disabled : globalDefaults.disabled;
 }
 
-bool GeoIPComponent::setPlayerScoreboardEnabled(uint16_t playerId, bool enabled)
+bool ScoreboardComponent::setPlayerScoreboardEnabled(uint16_t playerId, bool enabled)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -863,14 +863,14 @@ bool GeoIPComponent::setPlayerScoreboardEnabled(uint16_t playerId, bool enabled)
 	return stored == enabled;
 }
 
-bool GeoIPComponent::isPlayerScoreboardEnabled(uint16_t playerId)
+bool ScoreboardComponent::isPlayerScoreboardEnabled(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
 	return (it != playerStates.end()) ? it->second.enabled : globalDefaults.enabled;
 }
 
-bool GeoIPComponent::setPlayerScoreboardTitle(uint16_t playerId, const std::string& title)
+bool ScoreboardComponent::setPlayerScoreboardTitle(uint16_t playerId, const std::string& title)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -883,7 +883,7 @@ bool GeoIPComponent::setPlayerScoreboardTitle(uint16_t playerId, const std::stri
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetTitle, extra);
 }
 
-bool GeoIPComponent::getPlayerScoreboardTitle(uint16_t playerId, std::string& outTitle)
+bool ScoreboardComponent::getPlayerScoreboardTitle(uint16_t playerId, std::string& outTitle)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
@@ -895,12 +895,12 @@ bool GeoIPComponent::getPlayerScoreboardTitle(uint16_t playerId, std::string& ou
 	return !outTitle.empty();
 }
 
-bool GeoIPComponent::resetPlayerScoreboardTitle(uint16_t playerId)
+bool ScoreboardComponent::resetPlayerScoreboardTitle(uint16_t playerId)
 {
 	return setPlayerScoreboardTitle(playerId, "");
 }
 
-bool GeoIPComponent::setPlayerScoreboardFlagsVisible(uint16_t playerId, bool visible)
+bool ScoreboardComponent::setPlayerScoreboardFlagsVisible(uint16_t playerId, bool visible)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -909,14 +909,14 @@ bool GeoIPComponent::setPlayerScoreboardFlagsVisible(uint16_t playerId, bool vis
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetFlagsVisible, { static_cast<uint8_t>(visible ? 1 : 0) });
 }
 
-bool GeoIPComponent::arePlayerScoreboardFlagsVisible(uint16_t playerId)
+bool ScoreboardComponent::arePlayerScoreboardFlagsVisible(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
 	return (it != playerStates.end()) ? it->second.flagsVisible : globalDefaults.flagsVisible;
 }
 
-bool GeoIPComponent::setPlayerScoreboardHoldMode(uint16_t playerId, bool hold)
+bool ScoreboardComponent::setPlayerScoreboardHoldMode(uint16_t playerId, bool hold)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -925,14 +925,14 @@ bool GeoIPComponent::setPlayerScoreboardHoldMode(uint16_t playerId, bool hold)
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetHoldMode, { static_cast<uint8_t>(hold ? 1 : 0) });
 }
 
-bool GeoIPComponent::isPlayerScoreboardHoldMode(uint16_t playerId)
+bool ScoreboardComponent::isPlayerScoreboardHoldMode(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
 	return (it != playerStates.end()) ? it->second.holdMode : globalDefaults.holdMode;
 }
 
-bool GeoIPComponent::hidePlayerScoreboardRow(uint16_t playerId, uint16_t targetId, bool hide)
+bool ScoreboardComponent::hidePlayerScoreboardRow(uint16_t playerId, uint16_t targetId, bool hide)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -949,7 +949,7 @@ bool GeoIPComponent::hidePlayerScoreboardRow(uint16_t playerId, uint16_t targetI
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetPlayerHidden, extra);
 }
 
-bool GeoIPComponent::isPlayerScoreboardRowHidden(uint16_t playerId, uint16_t targetId)
+bool ScoreboardComponent::isPlayerScoreboardRowHidden(uint16_t playerId, uint16_t targetId)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
@@ -959,7 +959,7 @@ bool GeoIPComponent::isPlayerScoreboardRowHidden(uint16_t playerId, uint16_t tar
 	return false;
 }
 
-bool GeoIPComponent::clearPlayerScoreboardHiddenRows(uint16_t playerId)
+bool ScoreboardComponent::clearPlayerScoreboardHiddenRows(uint16_t playerId)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -968,7 +968,7 @@ bool GeoIPComponent::clearPlayerScoreboardHiddenRows(uint16_t playerId)
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::ClearHidden);
 }
 
-bool GeoIPComponent::setPlayerScoreboardHostname(uint16_t playerId, const std::string& hostname)
+bool ScoreboardComponent::setPlayerScoreboardHostname(uint16_t playerId, const std::string& hostname)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -981,7 +981,7 @@ bool GeoIPComponent::setPlayerScoreboardHostname(uint16_t playerId, const std::s
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetHostname, extra);
 }
 
-bool GeoIPComponent::getPlayerScoreboardHostname(uint16_t playerId, std::string& outHostname)
+bool ScoreboardComponent::getPlayerScoreboardHostname(uint16_t playerId, std::string& outHostname)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
@@ -993,17 +993,17 @@ bool GeoIPComponent::getPlayerScoreboardHostname(uint16_t playerId, std::string&
 	return !outHostname.empty();
 }
 
-bool GeoIPComponent::resetPlayerScoreboardHostname(uint16_t playerId)
+bool ScoreboardComponent::resetPlayerScoreboardHostname(uint16_t playerId)
 {
 	return setPlayerScoreboardHostname(playerId, "");
 }
 
-bool GeoIPComponent::refreshPlayerScoreboard(uint16_t playerId)
+bool ScoreboardComponent::refreshPlayerScoreboard(uint16_t playerId)
 {
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Refresh);
 }
 
-bool GeoIPComponent::setPlayerScoreboardClickEnabled(uint16_t playerId, bool enabled)
+bool ScoreboardComponent::setPlayerScoreboardClickEnabled(uint16_t playerId, bool enabled)
 {
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
@@ -1012,7 +1012,7 @@ bool GeoIPComponent::setPlayerScoreboardClickEnabled(uint16_t playerId, bool ena
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::SetPlayerClickEnabled, { static_cast<uint8_t>(enabled ? 1 : 0) });
 }
 
-bool GeoIPComponent::isPlayerScoreboardClickEnabled(uint16_t playerId)
+bool ScoreboardComponent::isPlayerScoreboardClickEnabled(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	auto it = playerStates.find(playerId);
@@ -1026,107 +1026,107 @@ bool GeoIPComponent::isPlayerScoreboardClickEnabled(uint16_t playerId)
 // Scoreboard Control - Global Defaults
 // ============================================================================
 
-bool GeoIPComponent::setDefaultScoreboardDisabled(bool disabled)
+bool ScoreboardComponent::setDefaultScoreboardDisabled(bool disabled)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.disabled = disabled;
 	return true;
 }
 
-bool GeoIPComponent::isDefaultScoreboardDisabled() const
+bool ScoreboardComponent::isDefaultScoreboardDisabled() const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	return globalDefaults.disabled;
 }
 
-bool GeoIPComponent::setDefaultScoreboardEnabled(bool enabled)
+bool ScoreboardComponent::setDefaultScoreboardEnabled(bool enabled)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.enabled = enabled;
 	return true;
 }
 
-bool GeoIPComponent::isDefaultScoreboardEnabled() const
+bool ScoreboardComponent::isDefaultScoreboardEnabled() const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	return globalDefaults.enabled;
 }
 
-bool GeoIPComponent::setDefaultScoreboardFlagsVisible(bool visible)
+bool ScoreboardComponent::setDefaultScoreboardFlagsVisible(bool visible)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.flagsVisible = visible;
 	return true;
 }
 
-bool GeoIPComponent::areDefaultScoreboardFlagsVisible() const
+bool ScoreboardComponent::areDefaultScoreboardFlagsVisible() const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	return globalDefaults.flagsVisible;
 }
 
-bool GeoIPComponent::setDefaultScoreboardHoldMode(bool hold)
+bool ScoreboardComponent::setDefaultScoreboardHoldMode(bool hold)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.holdMode = hold;
 	return true;
 }
 
-bool GeoIPComponent::isDefaultScoreboardHoldMode() const
+bool ScoreboardComponent::isDefaultScoreboardHoldMode() const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	return globalDefaults.holdMode;
 }
 
-bool GeoIPComponent::setDefaultScoreboardClickEnabled(bool enabled)
+bool ScoreboardComponent::setDefaultScoreboardClickEnabled(bool enabled)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.playerClickEnabled = enabled;
 	return true;
 }
 
-bool GeoIPComponent::isDefaultScoreboardClickEnabled() const
+bool ScoreboardComponent::isDefaultScoreboardClickEnabled() const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	return globalDefaults.playerClickEnabled;
 }
 
-bool GeoIPComponent::setDefaultScoreboardTitle(const std::string& title)
+bool ScoreboardComponent::setDefaultScoreboardTitle(const std::string& title)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.titleOverride = title;
 	return true;
 }
 
-bool GeoIPComponent::getDefaultScoreboardTitle(std::string& outTitle) const
+bool ScoreboardComponent::getDefaultScoreboardTitle(std::string& outTitle) const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	outTitle = globalDefaults.titleOverride;
 	return !outTitle.empty();
 }
 
-bool GeoIPComponent::resetDefaultScoreboardTitle()
+bool ScoreboardComponent::resetDefaultScoreboardTitle()
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.titleOverride.clear();
 	return true;
 }
 
-bool GeoIPComponent::setDefaultScoreboardHostname(const std::string& hostname)
+bool ScoreboardComponent::setDefaultScoreboardHostname(const std::string& hostname)
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.hostnameOverride = hostname;
 	return true;
 }
 
-bool GeoIPComponent::getDefaultScoreboardHostname(std::string& outHostname) const
+bool ScoreboardComponent::getDefaultScoreboardHostname(std::string& outHostname) const
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	outHostname = globalDefaults.hostnameOverride;
 	return !outHostname.empty();
 }
 
-bool GeoIPComponent::resetDefaultScoreboardHostname()
+bool ScoreboardComponent::resetDefaultScoreboardHostname()
 {
 	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 	globalDefaults.hostnameOverride.clear();
@@ -1135,5 +1135,5 @@ bool GeoIPComponent::resetDefaultScoreboardHostname()
 
 COMPONENT_ENTRY_POINT()
 {
-	return new GeoIPComponent();
+	return new ScoreboardComponent();
 }

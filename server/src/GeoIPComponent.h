@@ -72,7 +72,7 @@ struct GlobalScoreboardDefaults {
 	std::string hostnameOverride;
 };
 
-class GeoIPComponent final : public IComponent,
+class ScoreboardComponent final : public IComponent,
 							 public PawnEventHandler,
 							 public CoreEventHandler,
 							 public NetworkEventHandler,
@@ -100,7 +100,7 @@ public:
 	bool onReceive(IPlayer& peer, NetworkBitStream& bs) override;
 
 	static ICore*& getCore();
-	static GeoIPComponent*& get();
+	static ScoreboardComponent*& get();
 
 	// GeoIP database & lookup
 	void loadDatabase();
