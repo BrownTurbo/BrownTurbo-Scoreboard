@@ -125,8 +125,7 @@ void BackgroundInitializationWorker()
 			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onJoinClient, &g_pPluginInstance->networking, _1, _2);
 			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onQuitClient, &g_pPluginInstance->networking, _1, _2);
 			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onUpdateScoresPings, &g_pPluginInstance->networking, _1, _2);
-			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onGeoIPPlayerCountry, &g_pPluginInstance->networking, _1, _2);
-			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onScoreboardControl, &g_pPluginInstance->networking, _1, _2);
+			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onScoreboardRpc, &g_pPluginInstance->networking, _1, _2);
 			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onSetPlayerColor, &g_pPluginInstance->networking, _1, _2);
 			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onSetPlayerName, &g_pPluginInstance->networking, _1, _2);
 			rakhook::on_receive_rpc += std::bind(&PluginNetworking::onInitGame, &g_pPluginInstance->networking, _1, _2);

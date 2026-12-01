@@ -900,10 +900,8 @@ void SAMPAdapter::UnhookNativeScoreboard()
 bool SAMPAdapter::SendScoreboardClientReady()
 {
 	RakNet::BitStream rpc;
-	rpc.Write(ScoreboardProtocol::Magic);
-	rpc.Write(ScoreboardProtocol::Version);
-	rpc.Write(static_cast<uint8_t>(ScoreboardProtocol::Action::ClientReady));
-	if (!rakhook::send_rpc(ScoreboardProtocol::ControlRpcId, &rpc, PacketPriority::HIGH_PRIORITY, PacketReliability::RELIABLE, 0, false)) {
+	ScoreboardProtocol::WriteHeader(rpc, ScoreboardProtocol::Action::ClientReady);
+	if (!rakhook::send_rpc(ScoreboardProtocol::RpcId, &rpc, PacketPriority::HIGH_PRIORITY, PacketReliability::RELIABLE, 0, false)) {
 		ClientLog(LogLevel::Warning, "Scoreboard client-ready sync request could not be sent yet");
 		return false;
 	}
@@ -914,11 +912,9 @@ bool SAMPAdapter::SendScoreboardClientReady()
 void SAMPAdapter::SendScoreboardPlayerClick(uint16_t playerId)
 {
 	RakNet::BitStream rpc;
-	rpc.Write(ScoreboardProtocol::Magic);
-	rpc.Write(ScoreboardProtocol::Version);
-	rpc.Write(static_cast<uint8_t>(ScoreboardProtocol::Action::ClickPlayer));
+	ScoreboardProtocol::WriteHeader(rpc, ScoreboardProtocol::Action::ClickPlayer);
 	rpc.Write(playerId);
-	if (!rakhook::send_rpc(ScoreboardProtocol::ControlRpcId, &rpc, PacketPriority::HIGH_PRIORITY, PacketReliability::RELIABLE, 0, false)) {
+	if (!rakhook::send_rpc(ScoreboardProtocol::RpcId, &rpc, PacketPriority::HIGH_PRIORITY, PacketReliability::RELIABLE, 0, false)) {
 		ClientLog(LogLevel::Error, std::format("Failed to send scoreboard player-click action for player ID {}", playerId));
 		return;
 	}

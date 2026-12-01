@@ -12,7 +12,6 @@
 #include <Server/Components/Pawn/pawn.hpp>
 #include <sdk.hpp>
 
-#include "GeoIPProtocol.h"
 #include "ScoreboardProtocol.h"
 #include <algorithm>
 #include <array>
@@ -33,7 +32,7 @@
 using namespace Impl;
 
 struct Country {
-	GeoIPProtocol::CountryStatus status = GeoIPProtocol::CountryStatus::Unavailable;
+	ScoreboardProtocol::CountryStatus status = ScoreboardProtocol::CountryStatus::Unavailable;
 	std::string code;
 	std::string name;
 };
@@ -99,15 +98,12 @@ public:
 	void onPlayerDisconnect(IPlayer& player, PeerDisconnectReason reason) override;
 	bool onReceive(IPlayer& peer, NetworkBitStream& bs) override;
 
-	static ICore*& getCore();
-	static ScoreboardComponent*& get();
-
 	// GeoIP database & lookup
 	void loadDatabase();
 	bool isDatabaseLoaded() const;
 	bool reloadDatabase();
 
-	GeoIPProtocol::CountryStatus getPlayerCountryStatus(uint16_t playerId);
+	ScoreboardProtocol::CountryStatus getPlayerCountryStatus(uint16_t playerId);
 	bool getPlayerCountryCode(uint16_t playerId, std::string& outCode);
 	bool getPlayerCountryName(uint16_t playerId, std::string& outName);
 	bool setPlayerCountry(uint16_t playerId, const std::string& code, const std::string& name);
@@ -170,9 +166,11 @@ public:
 	bool sendScoreboardControl(uint16_t playerId, ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra = {});
 	void pushScoreboardState(IPlayer& peer);
 
+	static ICore* core_;
+	static ScoreboardComponent* compo;
+	static IPawnComponent* pawn_component_;
+
 private:
-	ICore* core_ {};
-	IPawnComponent* pawn_component_ {};
 	mutable std::mutex countriesMutex;
 	std::unordered_map<uint16_t, Country> countries;
 	std::unordered_map<int64_t, Country> locations;

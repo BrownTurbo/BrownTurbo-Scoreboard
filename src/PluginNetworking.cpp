@@ -1,5 +1,4 @@
 #include "PluginNetworking.h"
-#include "GeoIPProtocol.h"
 #include "Logger.h"
 #include "PluginGUI.h"
 #include "SAMPAdapter.h"
@@ -97,80 +96,70 @@ bool PluginNetworking::onUpdateScoresPings(unsigned char& id, RakNet::BitStream*
 	return true;
 }
 
-bool PluginNetworking::onGeoIPPlayerCountry(unsigned char& id, RakNet::BitStream* bs)
+bool PluginNetworking::onScoreboardRpc(unsigned char& id, RakNet::BitStream* bs)
 {
-	if (id != GeoIPProtocol::PlayerCountryRpcId || !bs)
+	if (id != ScoreboardProtocol::RpcId || !bs)
 		return true;
 
-	uint32_t magic = 0;
-	uint8_t version = 0;
-	uint16_t playerId = 0;
-	uint8_t countryStatus = 0;
-	char countryCode[GeoIPProtocol::CountryCodeLength] {};
-	uint8_t countryNameLength = 0;
-	if (!bs->Read(magic) || magic != GeoIPProtocol::Magic) {
-		ClientLog(LogLevel::Warning, "RPC_PlayerCountry: invalid protocol magic");
-		return false;
-	}
-
-	if (!bs->Read(version) || !bs->Read(playerId) || !bs->Read(countryStatus) || !bs->Read(countryCode, GeoIPProtocol::CountryCodeLength) || !bs->Read(countryNameLength) || version != GeoIPProtocol::Version || bs->GetNumberOfUnreadBits() < static_cast<int>(countryNameLength) * 8) {
-		ClientLog(LogLevel::Warning, "RPC_PlayerCountry: malformed or unsupported message");
-		return false;
-	}
-
-	if (countryStatus < static_cast<uint8_t>(GeoIPProtocol::CountryStatus::Country) || countryStatus > static_cast<uint8_t>(GeoIPProtocol::CountryStatus::Unavailable)) {
-		ClientLog(LogLevel::Warning, "RPC_PlayerCountry: invalid country status");
-		return false;
-	}
-
-	std::string name(countryNameLength, '\0');
-	if (!bs->Read(name.data(), countryNameLength)) {
-		ClientLog(LogLevel::Warning, "RPC_PlayerCountry: truncated country name");
-		return false;
-	}
-
-	std::string code(countryCode, GeoIPProtocol::CountryCodeLength);
-	const bool isLocalAddr = (countryStatus == static_cast<uint8_t>(GeoIPProtocol::CountryStatus::LocalOrPrivateAddress));
-	if (countryStatus == static_cast<uint8_t>(GeoIPProtocol::CountryStatus::Country) && (code[0] < 'A' || code[0] > 'Z' || code[1] < 'A' || code[1] > 'Z')) {
-		ClientLog(LogLevel::Warning, "RPC_PlayerCountry: invalid country code");
-		return false;
-	}
-	if (countryStatus != static_cast<uint8_t>(GeoIPProtocol::CountryStatus::Country)) {
-		code = "--";
-	}
-	if (name.empty()) {
-		name = isLocalAddr ? "Local or private network" : "Unknown";
-	}
-
-	PlayerRecord player;
-	if (playerTracker.GetPlayer(playerId, player)) {
-		playerTracker.SetPlayerGeoIPCountry(playerId, code, name, isLocalAddr);
-	} else if (pendingCountries.contains(playerId) || pendingCountries.size() < 1004) {
-		pendingCountries[playerId] = { std::move(code), std::move(name), isLocalAddr };
-	}
-	return false;
-}
-
-bool PluginNetworking::onScoreboardControl(unsigned char& id, RakNet::BitStream* bs)
-{
-	if (id != ScoreboardProtocol::ControlRpcId || !bs)
-		return true;
-
-	uint32_t magic = 0;
-	uint8_t version = 0;
 	uint8_t actionByte = 0;
+	uint8_t peerVersion = 0;
 
-	if (!bs->Read(magic) || magic != ScoreboardProtocol::Magic) {
-		ClientLog(LogLevel::Warning, std::format("RPC_ScoreboardControl ({}): invalid protocol magic", ScoreboardProtocol::ControlRpcId));
+	switch (ScoreboardProtocol::ReadHeader(*bs, actionByte, peerVersion)) {
+	case ScoreboardProtocol::HeaderError::None:
+		break;
+	case ScoreboardProtocol::HeaderError::VersionMismatch:
+		ClientLog(LogLevel::Warning, std::format("RPC_ScoreboardProtocol ({}): server speaks protocol v{}, this plugin speaks v{} - update both together",
+			static_cast<unsigned>(ScoreboardProtocol::RpcId), static_cast<unsigned>(peerVersion), static_cast<unsigned>(ScoreboardProtocol::Version)));
 		return false;
-	}
-
-	if (!bs->Read(version) || version != ScoreboardProtocol::Version || !bs->Read(actionByte)) {
-		ClientLog(LogLevel::Warning, std::format("RPC_ScoreboardControl ({}): malformed message header", ScoreboardProtocol::ControlRpcId));
+	default:
+		ClientLog(LogLevel::Warning, std::format("RPC_ScoreboardProtocol ({}): truncated message header", static_cast<unsigned>(ScoreboardProtocol::RpcId)));
 		return false;
 	}
 
 	auto action = static_cast<ScoreboardProtocol::Action>(actionByte);
+	if (action == ScoreboardProtocol::Action::PlayerCountry) {
+		uint16_t playerId = 0;
+		uint8_t countryStatus = 0;
+		char countryCode[ScoreboardProtocol::CountryCodeLength] {};
+		uint8_t countryNameLength = 0;
+		if (!bs->Read(playerId) || !bs->Read(countryStatus) || !bs->Read(countryCode, ScoreboardProtocol::CountryCodeLength) || !bs->Read(countryNameLength) || bs->GetNumberOfUnreadBits() < static_cast<int>(countryNameLength) * 8) {
+			ClientLog(LogLevel::Warning, "RPC_ScoreboardProtocol: malformed player-country message");
+			return false;
+		}
+
+		if (countryStatus < static_cast<uint8_t>(ScoreboardProtocol::CountryStatus::Country) || countryStatus > static_cast<uint8_t>(ScoreboardProtocol::CountryStatus::Unavailable)) {
+			ClientLog(LogLevel::Warning, "RPC_ScoreboardProtocol: invalid country status");
+			return false;
+		}
+
+		std::string name(countryNameLength, '\0');
+		if (!bs->Read(name.data(), countryNameLength)) {
+			ClientLog(LogLevel::Warning, "RPC_ScoreboardProtocol: truncated player-country message");
+			return false;
+		}
+
+		std::string code(countryCode, ScoreboardProtocol::CountryCodeLength);
+		const bool isLocalAddr = countryStatus == static_cast<uint8_t>(ScoreboardProtocol::CountryStatus::LocalOrPrivateAddress);
+		if (countryStatus == static_cast<uint8_t>(ScoreboardProtocol::CountryStatus::Country) && (code[0] < 'A' || code[0] > 'Z' || code[1] < 'A' || code[1] > 'Z')) {
+			ClientLog(LogLevel::Warning, "RPC_ScoreboardProtocol: invalid country code");
+			return false;
+		}
+		if (countryStatus != static_cast<uint8_t>(ScoreboardProtocol::CountryStatus::Country)) {
+			code = "--";
+		}
+		if (name.empty()) {
+			name = isLocalAddr ? "Local or private network" : "Unknown";
+		}
+
+		PlayerRecord player;
+		if (playerTracker.GetPlayer(playerId, player)) {
+			playerTracker.SetPlayerGeoIPCountry(playerId, code, name, isLocalAddr);
+		} else if (pendingCountries.contains(playerId) || pendingCountries.size() < 1004) {
+			pendingCountries[playerId] = { std::move(code), std::move(name), isLocalAddr };
+		}
+		return false;
+	}
+
 	switch (action) {
 	case ScoreboardProtocol::Action::Show: {
 		ClientLog(LogLevel::Debug, "RPC_ScoreboardControl: Action::Show");

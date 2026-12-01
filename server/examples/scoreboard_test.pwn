@@ -15,7 +15,7 @@ public OnFilterScriptInit()
 {
     print("[Scoreboard Test] Loaded. Use /sbhelp in-game.");
     printf("[Scoreboard Test] GeoIP database loaded: %d", IsGeoIPDatabaseLoaded());
-    SetDefaultScoreboardEnabled(true);
+    SetDefaultScoreboardEnabled(false);
     return 1;
 }
 
@@ -62,7 +62,7 @@ stock SendUsage(playerid, const usage[])
 
 stock ShowCountryState(playerid)
 {
-    new status = GetPlayerCountryStatus(playerid);
+    new status = GetPlayerScoreboardCountryStatus(playerid);
     new statusText[24], code[8], countryName[64], message[144];
 
     switch (status)
@@ -77,7 +77,7 @@ stock ShowCountryState(playerid)
     format(message, sizeof(message), "GeoIP status: %s (%d)", statusText, status);
     SendClientMessage(playerid, COLOR_INFO, message);
 
-    if (GetPlayerCountryCode(playerid, code, sizeof(code)))
+    if (GetPlayerScoreboardCountryCode(playerid, code, sizeof(code)))
     {
         format(message, sizeof(message), "Country code: %s", code);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -87,7 +87,7 @@ stock ShowCountryState(playerid)
         SendClientMessage(playerid, COLOR_INFO, "Country code is not available for this player.");
     }
 
-    if (GetPlayerCountryName(playerid, countryName, sizeof(countryName)))
+    if (GetPlayerScoreboardCountryName(playerid, countryName, sizeof(countryName)))
     {
         format(message, sizeof(message), "Country name: %s", countryName);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -576,7 +576,7 @@ CMD:sbsetcountry(playerid, params[])
     {
         return SendUsage(playerid, "/sbsetcountry <ISO2> <country name>");
     }
-    ReportNative(playerid, "SetPlayerCountry", SetPlayerCountry(playerid, code, countryName));
+    ReportNative(playerid, "SetPlayerCountry", SetPlayerScoreboardCountry(playerid, code, countryName));
     ShowCountryState(playerid);
     return 1;
 }

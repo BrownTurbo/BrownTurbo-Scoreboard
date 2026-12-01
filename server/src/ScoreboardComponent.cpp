@@ -10,8 +10,9 @@
 
 #include "pluginconfig.h"
 
-ICore* core_ {};
-IPawnComponent* pawn_component_ {};
+ScoreboardComponent* ScoreboardComponent::compo = nullptr;
+ICore* ScoreboardComponent::core_ = nullptr;
+IPawnComponent* ScoreboardComponent::pawn_component_ = nullptr;
 
 StringView ScoreboardComponent::componentName() const { return "BrownTurbo-Scoreboard"; }
 
@@ -23,16 +24,11 @@ SemanticVersion ScoreboardComponent::componentVersion() const
 void ScoreboardComponent::onLoad(ICore* c)
 {
 	core_ = c;
-	getCore() = c;
-	get() = this;
-
-	core_->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
+	compo = this;
 
 	core_->logLn(LogLevel::Message, " ");
 	core_->logLn(LogLevel::Message, " =======================================================================");
-	core_->logLn(LogLevel::Message,
-		"  ScoreboardComponent %d.%d.%d.%d-%s by Zorono loaded!",
-		PLUGIN_VERSION_MAJOR, PLUGIN_VERSION_MINOR, PLUGIN_VERSION_PATCH, PLUGIN_VERSION_BUILD, PLUGIN_PHASE);
+	core_->logLn(LogLevel::Message, "  Scoreboard by Zorono loaded!");
 	core_->logLn(LogLevel::Message, " =======================================================================");
 	core_->logLn(LogLevel::Message, " ");
 
@@ -59,7 +55,7 @@ void ScoreboardComponent::onInit(IComponentList* components)
 		pawn_component_->getEventDispatcher().addEventHandler(this);
 		AMX_EXPORTS_DTA = const_cast<void**>(pawn_component_->getAmxFunctions().data());
 	}
-	core_->addPerRPCInEventHandler<ScoreboardProtocol::ControlRpcId>(this);
+	core_->addPerRPCInEventHandler<ScoreboardProtocol::RpcId>(this);
 }
 
 void ScoreboardComponent::onReady()
@@ -67,7 +63,8 @@ void ScoreboardComponent::onReady()
 	if (!isDatabaseLoaded()) {
 		loadDatabase();
 	}
-	core_->logLn(LogLevel::Message, "[ScoreboardGeoIP] onReady: Initialized with database status: %s", isDatabaseLoaded() ? "Loaded" : "Not Loaded");
+	core_->logLn(LogLevel::Message, "[Scoreboard] onReady: Initialized with database status: %s", isDatabaseLoaded() ? "Loaded" : "Not Loaded");
+	core_->logLn(LogLevel::Message, "[Scoreboard] onReady: compo=%s core_=%s pawn_component_=%s", compo == this ? "this" : (compo ? "OTHER" : "null"), core_ ? "set" : "null", pawn_component_ ? "set" : "null");
 }
 
 void ScoreboardComponent::onAmxLoad(IPawnScript& script)
@@ -155,19 +152,20 @@ void ScoreboardComponent::onPlayerDisconnect(IPlayer& peer, PeerDisconnectReason
 
 bool ScoreboardComponent::onReceive(IPlayer& peer, NetworkBitStream& bs)
 {
-	uint32_t magic = 0;
-	uint8_t version = 0;
 	uint8_t action = 0;
+	uint8_t peerVersion = 0;
 	uint16_t targetId = 0;
-	if (!bs.Read(magic) || magic != ScoreboardProtocol::Magic) {
+	switch (ScoreboardProtocol::ReadHeader(bs, action, peerVersion)) {
+	case ScoreboardProtocol::HeaderError::None:
+		break;
+	case ScoreboardProtocol::HeaderError::VersionMismatch:
 		if (core_) {
-			core_->logLn(LogLevel::Warning, "Scoreboard: received RPC with invalid protocol magic from player %u", static_cast<unsigned>(peer.getID()));
+			core_->logLn(LogLevel::Warning, "Scoreboard: player %u runs protocol v%u, server expects v%u - rebuild/update both together", static_cast<unsigned>(peer.getID()), static_cast<unsigned>(peerVersion), static_cast<unsigned>(ScoreboardProtocol::Version));
 		}
 		return false;
-	}
-	if (!bs.Read(version) || version != ScoreboardProtocol::Version || !bs.Read(action)) {
+	default:
 		if (core_) {
-			core_->logLn(LogLevel::Warning, "Scoreboard: received malformed RPC from player %u", static_cast<unsigned>(peer.getID()));
+			core_->logLn(LogLevel::Warning, "Scoreboard: received truncated RPC header from player %u", static_cast<unsigned>(peer.getID()));
 		}
 		return false;
 	}
@@ -309,29 +307,33 @@ static bool parseAddress(const PeerAddress& peerAddress, IpAddress& address)
 	return true;
 }
 
+static std::vector<uint8_t> serializeProtocolMessage(ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra = {})
+{
+	std::vector<uint8_t> payload;
+	payload.reserve(ScoreboardProtocol::HeaderSize + extra.size());
+	ScoreboardProtocol::AppendHeader(payload, action);
+	payload.insert(payload.end(), extra.begin(), extra.end());
+	return payload;
+}
+
 static std::vector<uint8_t> serializeCountry(uint16_t playerId, const Country& country)
 {
 	const auto nameLength = static_cast<uint8_t>(
 		std::min<size_t>(country.name.size(), UINT8_MAX));
-	std::vector<uint8_t> payload;
-	payload.reserve(static_cast<size_t>(11) + nameLength);
-	payload.push_back(static_cast<uint8_t>(GeoIPProtocol::Magic & 0xFF));
-	payload.push_back(static_cast<uint8_t>((GeoIPProtocol::Magic >> 8) & 0xFF));
-	payload.push_back(static_cast<uint8_t>((GeoIPProtocol::Magic >> 16) & 0xFF));
-	payload.push_back(static_cast<uint8_t>((GeoIPProtocol::Magic >> 24) & 0xFF));
-	payload.push_back(GeoIPProtocol::Version);
-	payload.push_back(static_cast<uint8_t>(playerId & 0xFF));
-	payload.push_back(static_cast<uint8_t>((playerId >> 8) & 0xFF));
-	payload.push_back(static_cast<uint8_t>(country.status));
-	payload.push_back(country.code.size() == GeoIPProtocol::CountryCodeLength
+	std::vector<uint8_t> extra;
+	extra.reserve(static_cast<size_t>(6) + nameLength);
+	extra.push_back(static_cast<uint8_t>(playerId & 0xFF));
+	extra.push_back(static_cast<uint8_t>((playerId >> 8) & 0xFF));
+	extra.push_back(static_cast<uint8_t>(country.status));
+	extra.push_back(country.code.size() == ScoreboardProtocol::CountryCodeLength
 			? static_cast<uint8_t>(country.code[0])
 			: static_cast<uint8_t>('-'));
-	payload.push_back(country.code.size() == GeoIPProtocol::CountryCodeLength
+	extra.push_back(country.code.size() == ScoreboardProtocol::CountryCodeLength
 			? static_cast<uint8_t>(country.code[1])
 			: static_cast<uint8_t>('-'));
-	payload.push_back(nameLength);
-	payload.insert(payload.end(), country.name.begin(), country.name.begin() + nameLength);
-	return payload;
+	extra.push_back(nameLength);
+	extra.insert(extra.end(), country.name.begin(), country.name.begin() + nameLength);
+	return serializeProtocolMessage(ScoreboardProtocol::Action::PlayerCountry, extra);
 }
 
 static Span<uint8_t> bitSpan(std::vector<uint8_t>& payload)
@@ -352,8 +354,7 @@ void ScoreboardComponent::loadDatabase()
 	const int openStatus = sqlite3_open_v2(
 		absolutePath.string().c_str(), &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nullptr);
 	if (openStatus != SQLITE_OK) {
-		core_->logLn(LogLevel::Error, "Scoreboard GeoIP: failed to open SQLite database '%s': %s",
-			absolutePath.string().c_str(), database ? sqlite3_errmsg(database) : sqlite3_errstr(openStatus));
+		core_->logLn(LogLevel::Error, "Scoreboard GeoIP: failed to open SQLite database '%s': %s", absolutePath.string().c_str(), database ? sqlite3_errmsg(database) : sqlite3_errstr(openStatus));
 		if (database)
 			sqlite3_close(database);
 		return;
@@ -389,13 +390,13 @@ bool ScoreboardComponent::loadLocations(sqlite3* database)
 		const int64_t geonameId = sqliteInteger(statement, 0);
 		std::string code = sqliteText(statement, 1);
 		std::string name = sqliteText(statement, 2);
-		if (geonameId > 0 && code.size() == GeoIPProtocol::CountryCodeLength && !name.empty()) {
+		if (geonameId > 0 && code.size() == ScoreboardProtocol::CountryCodeLength && !name.empty()) {
 			std::transform(code.begin(), code.end(), code.begin(),
 				[](unsigned char value) {
 					return static_cast<char>(std::toupper(value));
 				});
 			locations[geonameId] = {
-				GeoIPProtocol::CountryStatus::Country,
+				ScoreboardProtocol::CountryStatus::Country,
 				std::move(code),
 				std::move(name)
 			};
@@ -512,11 +513,11 @@ Country ScoreboardComponent::resolvePlayerCountry(const IPlayer& peer)
 	Country country;
 	const PeerAddress& address = peer.getNetworkData().networkID.address;
 	if (isPrivateOrLocalAddress(address)) {
-		country.status = GeoIPProtocol::CountryStatus::LocalOrPrivateAddress;
+		country.status = ScoreboardProtocol::CountryStatus::LocalOrPrivateAddress;
 		country.name = "Local or private network";
 		country.code = "--";
 	} else if (!lookupPlayerCountry(peer, country)) {
-		country.status = GeoIPProtocol::CountryStatus::Unavailable;
+		country.status = ScoreboardProtocol::CountryStatus::Unavailable;
 		country.name = "Country unavailable";
 		country.code = "--";
 	}
@@ -526,7 +527,7 @@ Country ScoreboardComponent::resolvePlayerCountry(const IPlayer& peer)
 void ScoreboardComponent::sendCountry(IPlayer& recipient, uint16_t playerId, const Country& country)
 {
 	auto payload = serializeCountry(playerId, country);
-	if (!recipient.sendRPC(GeoIPProtocol::PlayerCountryRpcId, bitSpan(payload), 0) && core_) {
+	if (!recipient.sendRPC(ScoreboardProtocol::RpcId, bitSpan(payload), 0) && core_) {
 		core_->logLn(LogLevel::Warning, "Scoreboard GeoIP: failed to send country for player %u to player %u",
 			static_cast<unsigned>(playerId), static_cast<unsigned>(recipient.getID()));
 	}
@@ -535,7 +536,7 @@ void ScoreboardComponent::sendCountry(IPlayer& recipient, uint16_t playerId, con
 void ScoreboardComponent::broadcastCountry(INetwork& network, uint16_t playerId, const Country& country)
 {
 	auto payload = serializeCountry(playerId, country);
-	if (!network.broadcastRPC(GeoIPProtocol::PlayerCountryRpcId, bitSpan(payload), 0) && core_) {
+	if (!network.broadcastRPC(ScoreboardProtocol::RpcId, bitSpan(payload), 0) && core_) {
 		core_->logLn(LogLevel::Warning, "Scoreboard GeoIP: failed to broadcast country for player %u",
 			static_cast<unsigned>(playerId));
 	}
@@ -548,27 +549,14 @@ void ScoreboardComponent::onFree(IComponent* component)
 	if (component == this) {
 		core_->getEventDispatcher().removeEventHandler(this);
 		core_->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
-		core_->removePerRPCInEventHandler<ScoreboardProtocol::ControlRpcId>(this);
-        get() = nullptr;
-        getCore() = nullptr;
+		core_->removePerRPCInEventHandler<ScoreboardProtocol::RpcId>(this);
+        compo = nullptr;
 	}
 }
 
 void ScoreboardComponent::reset() { }
 
 void ScoreboardComponent::free() { delete this; }
-
-ICore*& ScoreboardComponent::getCore()
-{
-	static ICore* core {};
-	return core;
-}
-
-ScoreboardComponent*& ScoreboardComponent::get()
-{
-	static ScoreboardComponent* component {};
-	return component;
-}
 
 void ScoreboardComponent::onTick(Microseconds elapsed, TimePoint now)
 {
@@ -591,14 +579,14 @@ bool ScoreboardComponent::reloadDatabase()
 	return isDatabaseLoaded();
 }
 
-GeoIPProtocol::CountryStatus ScoreboardComponent::getPlayerCountryStatus(uint16_t playerId)
+ScoreboardProtocol::CountryStatus ScoreboardComponent::getPlayerCountryStatus(uint16_t playerId)
 {
 	std::lock_guard<std::mutex> lock(countriesMutex);
 	auto it = countries.find(playerId);
 	if (it != countries.end()) {
 		return it->second.status;
 	}
-	return GeoIPProtocol::CountryStatus::Unavailable;
+	return ScoreboardProtocol::CountryStatus::Unavailable;
 }
 
 bool ScoreboardComponent::getPlayerCountryCode(uint16_t playerId, std::string& outCode)
@@ -626,7 +614,7 @@ bool ScoreboardComponent::getPlayerCountryName(uint16_t playerId, std::string& o
 bool ScoreboardComponent::setPlayerCountry(uint16_t playerId, const std::string& code, const std::string& name)
 {
 	Country country;
-	country.status = GeoIPProtocol::CountryStatus::Country;
+	country.status = ScoreboardProtocol::CountryStatus::Country;
 	country.code = code;
 	country.name = name;
 	{
@@ -643,32 +631,15 @@ bool ScoreboardComponent::setPlayerCountry(uint16_t playerId, const std::string&
 }
 
 // ============================================================================
-// Scoreboard Control RPC Helpers
+// Scoreboard Protocol RPC Helpers
 // ============================================================================
-
-static std::vector<uint8_t> serializeControl(ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra = {})
-{
-	std::vector<uint8_t> payload;
-	payload.reserve(6 + extra.size());
-	payload.push_back(static_cast<uint8_t>(ScoreboardProtocol::Magic & 0xFF));
-	payload.push_back(static_cast<uint8_t>((ScoreboardProtocol::Magic >> 8) & 0xFF));
-	payload.push_back(static_cast<uint8_t>((ScoreboardProtocol::Magic >> 16) & 0xFF));
-	payload.push_back(static_cast<uint8_t>((ScoreboardProtocol::Magic >> 24) & 0xFF));
-	payload.push_back(ScoreboardProtocol::Version);
-	payload.push_back(static_cast<uint8_t>(action));
-	if (!extra.empty()) {
-		payload.insert(payload.end(), extra.begin(), extra.end());
-	}
-	return payload;
-}
 
 bool ScoreboardComponent::sendScoreboardControl(IPlayer& player, ScoreboardProtocol::Action action, const std::vector<uint8_t>& extra)
 {
-	auto payload = serializeControl(action, extra);
-	const bool ok = player.sendRPC(ScoreboardProtocol::ControlRpcId, bitSpan(payload), 0);
+	auto payload = serializeProtocolMessage(action, extra);
+	const bool ok = player.sendRPC(ScoreboardProtocol::RpcId, bitSpan(payload), 0);
 	if (!ok && core_) {
-		core_->logLn(LogLevel::Warning, "Scoreboard: sendRPC(action=%u) to player %u returned false",
-			static_cast<unsigned>(action), static_cast<unsigned>(player.getID()));
+		core_->logLn(LogLevel::Warning, "Scoreboard: sendRPC(action=%u) to player %u returned false", static_cast<unsigned>(action), static_cast<unsigned>(player.getID()));
 	}
 	return ok;
 }
@@ -679,8 +650,7 @@ bool ScoreboardComponent::sendScoreboardControl(uint16_t playerId, ScoreboardPro
 		return false;
 	IPlayer* player = core_->getPlayers().get(static_cast<int>(playerId));
 	if (!player) {
-		core_->logLn(LogLevel::Warning, "Scoreboard: action %u failed: player id %u not found",
-			static_cast<unsigned>(action), static_cast<unsigned>(playerId));
+		core_->logLn(LogLevel::Warning, "Scoreboard: action %u failed: player id %u not found", static_cast<unsigned>(action), static_cast<unsigned>(playerId));
 		return false;
 	}
 	return sendScoreboardControl(*player, action, extra);

@@ -19,8 +19,7 @@ public:
 	bool onJoinClient(unsigned char& id, RakNet::BitStream* bs);
 	bool onQuitClient(unsigned char& id, RakNet::BitStream* bs);
 	bool onUpdateScoresPings(unsigned char& id, RakNet::BitStream* bs);
-	bool onGeoIPPlayerCountry(unsigned char& id, RakNet::BitStream* bs);
-	bool onScoreboardControl(unsigned char& id, RakNet::BitStream* bs);
+	bool onScoreboardRpc(unsigned char& id, RakNet::BitStream* bs);
 	bool onSetPlayerColor(unsigned char& id, RakNet::BitStream* bs);
 	bool onSetPlayerName(unsigned char& id, RakNet::BitStream* bs);
 	bool onInitGame(unsigned char& id, RakNet::BitStream* bs);
