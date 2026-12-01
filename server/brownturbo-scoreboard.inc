@@ -35,19 +35,17 @@ native GetPlayerScoreboardCountryStatus(playerid);
  * Gets the 2-letter ISO country code of a player.
  * @param playerid The player ID.
  * @param code Output buffer for 2-letter country code (e.g. "EG", "US", "--").
- * @param max_len Maximum length of output buffer.
  * @return true on success, false otherwise.
  */
-native bool:GetPlayerScoreboardCountryCode(playerid, code[], max_len = sizeof(code));
+native bool:GetPlayerScoreboardCountryCode(playerid, code[]);
 
 /**
  * Gets the full English country name of a player.
  * @param playerid The player ID.
  * @param name Output buffer for full country name (e.g. "Egypt").
- * @param max_len Maximum length of output buffer.
  * @return true on success, false otherwise.
  */
-native bool:GetPlayerScoreboardCountryName(playerid, name[], max_len = sizeof(name));
+native bool:GetPlayerScoreboardCountryName(playerid, name[]);
 
 /**
  * Manually sets and broadcasts a player's country code and country name.
@@ -116,9 +114,8 @@ native bool:SetPlayerScoreboardTitle(playerid, const title[]);
  * Gets the custom title override for a player.
  * @param playerid The player ID.
  * @param title Output buffer.
- * @param max_len Maximum length of output buffer.
  */
-native bool:GetPlayerScoreboardTitle(playerid, title[], max_len = sizeof(title));
+native bool:GetPlayerScoreboardTitle(playerid, title[]);
 
 /**
  * Resets the title override for a player back to server hostname.
@@ -186,9 +183,8 @@ native bool:SetPlayerScoreboardHostname(playerid, const hostname[]);
  * Gets the hostname override for a player.
  * @param playerid The player ID.
  * @param hostname Output buffer.
- * @param max_len Maximum length of output buffer.
  */
-native bool:GetPlayerScoreboardHostname(playerid, hostname[], max_len = sizeof(hostname));
+native bool:GetPlayerScoreboardHostname(playerid, hostname[]);
 
 /**
  * Resets the hostname override for a player back to default.
@@ -261,7 +257,7 @@ native bool:IsDefaultScoreboardClickEnabled();
  * @param title Default title text.
  */
 native bool:SetDefaultScoreboardTitle(const title[]);
-native bool:GetDefaultScoreboardTitle(title[], max_len = sizeof(title));
+native bool:GetDefaultScoreboardTitle(title[]);
 native bool:ResetDefaultScoreboardTitle();
 
 /**
@@ -269,5 +265,5 @@ native bool:ResetDefaultScoreboardTitle();
  * @param hostname Default hostname text.
  */
 native bool:SetDefaultScoreboardHostname(const hostname[]);
-native bool:GetDefaultScoreboardHostname(hostname[], max_len = sizeof(hostname));
+native bool:GetDefaultScoreboardHostname(hostname[]);
 native bool:ResetDefaultScoreboardHostname();

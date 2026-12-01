@@ -583,26 +583,26 @@ static bool IsPrivateOrLocalHost(const char* host)
 const char* SAMPAdapter::GetHostAddress()
 {
 	if (!g_sampBase)
-		return "";
+		return "<unknown>";
 	switch (g_version) {
 	case Version::V037_R1: {
 		auto* ng = sampapi::v037r1::RefNetGame();
-		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "";
+		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "<unknown>";
 	}
 	case Version::V037_R3: {
 		auto* ng = sampapi::v037r3::RefNetGame();
-		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "";
+		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "<unknown>";
 	}
 	case Version::V037_R5: {
 		auto* ng = sampapi::v037r5::RefNetGame();
-		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "";
+		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "<unknown>";
 	}
 	case Version::V03_DL: {
 		auto* ng = sampapi::v03dl::RefNetGame();
-		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "";
+		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "<unknown>";
 	}
 	default:
-		return "";
+		return "<unknown>";
 	}
 }
 

@@ -45,6 +45,8 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "component MUST be compiled as 32-bit (x86).")
 endif()
 #==============================================================================#
+add_definitions(-DHAVE_STDINT_H=1 -DHAVE_I64=1 -DPAWN_CELL_SIZE=32)
+
 add_library(${PLUGIN_NAME} SHARED src/ScoreboardComponent.cpp src/ScoreboardNatives.cpp)
 target_compile_features(${PLUGIN_NAME} PRIVATE cxx_std_20)
 
@@ -196,8 +198,6 @@ elseif(DEFINED WIN32)
         set(CMAKE_Win32_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
     endif()
 endif()
-
-add_definitions(-DHAVE_STDINT_H=1 -DHAVE_I64=1 -DPAWN_CELL_SIZE=64)
 
 set_target_properties(${PLUGIN_NAME} PROPERTIES
     PREFIX ""

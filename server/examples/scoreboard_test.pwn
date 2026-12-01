@@ -1,3 +1,4 @@
+// this example is generated using AI.
 #include <a_samp>
 #include <Pawn.CMD>
 #include <sscanf2>
@@ -77,7 +78,7 @@ stock ShowCountryState(playerid)
     format(message, sizeof(message), "GeoIP status: %s (%d)", statusText, status);
     SendClientMessage(playerid, COLOR_INFO, message);
 
-    if (GetPlayerScoreboardCountryCode(playerid, code, sizeof(code)))
+    if (GetPlayerScoreboardCountryCode(playerid, code))
     {
         format(message, sizeof(message), "Country code: %s", code);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -87,7 +88,7 @@ stock ShowCountryState(playerid)
         SendClientMessage(playerid, COLOR_INFO, "Country code is not available for this player.");
     }
 
-    if (GetPlayerScoreboardCountryName(playerid, countryName, sizeof(countryName)))
+    if (GetPlayerScoreboardCountryName(playerid, countryName))
     {
         format(message, sizeof(message), "Country name: %s", countryName);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -106,12 +107,12 @@ stock ShowPlayerTestState(playerid)
         IsPlayerScoreboardClickEnabled(playerid));
     SendClientMessage(playerid, COLOR_INFO, message);
 
-    if (GetPlayerScoreboardTitle(playerid, title, sizeof(title)))
+    if (GetPlayerScoreboardTitle(playerid, title))
     {
         format(message, sizeof(message), "Player scoreboard title: %s", title);
         SendClientMessage(playerid, COLOR_INFO, message);
     }
-    if (GetPlayerScoreboardHostname(playerid, hostname, sizeof(hostname)))
+    if (GetPlayerScoreboardHostname(playerid, hostname))
     {
         format(message, sizeof(message), "Player scoreboard hostname: %s", hostname);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -131,7 +132,7 @@ stock ShowGlobalTestState(playerid)
         IsDefaultScoreboardClickEnabled());
     SendClientMessage(playerid, COLOR_INFO, message);
 
-    if (GetDefaultScoreboardTitle(title, sizeof(title)))
+    if (GetDefaultScoreboardTitle(title))
     {
         format(message, sizeof(message), "Default title: %s", title);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -141,7 +142,7 @@ stock ShowGlobalTestState(playerid)
         SendClientMessage(playerid, COLOR_INFO, "No default title override is set.");
     }
 
-    if (GetDefaultScoreboardHostname(hostname, sizeof(hostname)))
+    if (GetDefaultScoreboardHostname(hostname))
     {
         format(message, sizeof(message), "Default hostname: %s", hostname);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -156,7 +157,7 @@ stock ShowGlobalTestState(playerid)
 stock ShowPlayerTitle(playerid)
 {
     new title[128], message[144];
-    if (GetPlayerScoreboardTitle(playerid, title, sizeof(title)))
+    if (GetPlayerScoreboardTitle(playerid, title))
     {
         format(message, sizeof(message), "Player title is now: %s", title);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -171,7 +172,7 @@ stock ShowPlayerTitle(playerid)
 stock ShowPlayerHostname(playerid)
 {
     new hostname[128], message[144];
-    if (GetPlayerScoreboardHostname(playerid, hostname, sizeof(hostname)))
+    if (GetPlayerScoreboardHostname(playerid, hostname))
     {
         format(message, sizeof(message), "Player hostname is now: %s", hostname);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -186,7 +187,7 @@ stock ShowPlayerHostname(playerid)
 stock ShowGlobalTitle(playerid)
 {
     new title[128], message[144];
-    if (GetDefaultScoreboardTitle(title, sizeof(title)))
+    if (GetDefaultScoreboardTitle(title))
     {
         format(message, sizeof(message), "Default title: %s", title);
         SendClientMessage(playerid, COLOR_INFO, message);
@@ -201,7 +202,7 @@ stock ShowGlobalTitle(playerid)
 stock ShowGlobalHostname(playerid)
 {
     new hostname[128], message[144];
-    if (GetDefaultScoreboardHostname(hostname, sizeof(hostname)))
+    if (GetDefaultScoreboardHostname(hostname))
     {
         format(message, sizeof(message), "Default hostname: %s", hostname);
         SendClientMessage(playerid, COLOR_INFO, message);

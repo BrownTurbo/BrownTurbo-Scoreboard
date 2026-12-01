@@ -210,6 +210,7 @@ void PluginGUI::RequestCloseScoreboard()
 
 void PluginGUI::RequestSetEnabled(bool enabled)
 {
+	g_pendingStateSyncRetries.store(0, std::memory_order_release);
 	g_pendingEnabledState.store(enabled ? 1 : 0, std::memory_order_release);
 }
 
