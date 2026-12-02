@@ -3,6 +3,7 @@
 #include "Logger.h"
 #include "PlayerTracker.h"
 #include "ScoreboardProtocol.h"
+#include "plugin_sa/game_sa/CHud.h"
 #include <MinHook.h>
 #include <RakNet/BitStream.h>
 
@@ -53,6 +54,9 @@ void* g_pTargetEnable = nullptr;
 bool g_drawHookCreated = false;
 bool g_enableHookCreated = false;
 ScoreboardTriggerCallback g_onScoreboardTrigger = nullptr;
+bool g_nativeUiStateSaved = false;
+bool g_previousHudEnabled = true;
+bool g_previousRadarEnabled = true;
 
 void InvokeScoreboardTrigger()
 {
@@ -181,6 +185,8 @@ bool SyncPool(TNetGame* netGame, PlayerTracker& tracker, uint16_t localId)
 	return true;
 }
 }
+
+SAMPAdapter::ChatDisplayModeVariant SAMPAdapter::lastChatMode = sampapi::v037r1::CChat::DISPLAY_MODE_OFF;
 
 bool SAMPAdapter::Initialize()
 {
@@ -766,6 +772,121 @@ void SAMPAdapter::EnableRadar(bool enable)
 		return;
 	}
 	}
+}
+
+void SAMPAdapter::DisableNativeChat()
+{
+	if (!g_sampBase)
+		return;
+	switch (g_version) {
+	case Version::V037_R1: {
+		if (auto* pChat = sampapi::v037r1::RefChat()) {
+			SAMPAdapter::lastChatMode = (sampapi::v037r1::CChat::DisplayMode)(pChat->m_nMode);
+			pChat->m_nMode = sampapi::v037r1::CChat::DisplayMode::DISPLAY_MODE_OFF;
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	case Version::V037_R3: {
+		if (auto* pChat = sampapi::v037r3::RefChat()) {
+			SAMPAdapter::lastChatMode = (sampapi::v037r3::CChat::DisplayMode)(pChat->m_nMode);
+			pChat->m_nMode = sampapi::v037r3::CChat::DisplayMode::DISPLAY_MODE_OFF;
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	case Version::V037_R5: {
+		if (auto* pChat = sampapi::v037r5::RefChat()) {
+			SAMPAdapter::lastChatMode = (sampapi::v037r5::CChat::DisplayMode)(pChat->m_nMode);
+			pChat->m_nMode = sampapi::v037r5::CChat::DisplayMode::DISPLAY_MODE_OFF;
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	case Version::V03_DL: {
+		if (auto* pChat = sampapi::v03dl::RefChat()) {
+			SAMPAdapter::lastChatMode = (sampapi::v03dl::CChat::DisplayMode)(pChat->m_nMode);
+			pChat->m_nMode = sampapi::v03dl::CChat::DisplayMode::DISPLAY_MODE_OFF;
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	default: {
+		void* pChat = GetChat();
+		if (!pChat)
+			return;
+		SAMPAdapter::lastChatMode = (sampapi::v037r1::CChat::DisplayMode)(*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64));
+		*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64) = sampapi::v037r1::CChat::DisplayMode::DISPLAY_MODE_OFF;
+		return;
+	}
+	}
+}
+
+void SAMPAdapter::RestoreNativeChatState()
+{
+	if (!g_sampBase)
+		return;
+	switch (g_version) {
+	case Version::V037_R1: {
+		if (auto* pChat = sampapi::v037r1::RefChat()) {
+			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	case Version::V037_R3: {
+		if (auto* pChat = sampapi::v037r3::RefChat()) {
+			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	case Version::V037_R5: {
+		if (auto* pChat = sampapi::v037r5::RefChat()) {
+			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	case Version::V03_DL: {
+		if (auto* pChat = sampapi::v03dl::RefChat()) {
+			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
+			pChat->m_bRedraw = true;
+		}
+		return;
+	}
+	default: {
+		void* pChat = GetChat();
+		if (!pChat)
+			return;
+		*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64) = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
+		return;
+	}
+	}
+}
+
+void SAMPAdapter::HideNativeUI()
+{
+	if (!g_sampBase || g_nativeUiStateSaved)
+		return;
+
+	g_previousHudEnabled = CHud::m_Wants_To_Draw_Hud;
+	g_previousRadarEnabled = !CHud::bScriptDontDisplayRadar;
+	DisableNativeChat();
+	g_nativeUiStateSaved = true;
+	EnableHUD(false);
+	EnableRadar(false);
+}
+
+void SAMPAdapter::RestoreNativeUI()
+{
+	if (!g_sampBase || !g_nativeUiStateSaved)
+		return;
+
+	EnableHUD(g_previousHudEnabled);
+	EnableRadar(g_previousRadarEnabled);
+	RestoreNativeChatState();
+	g_nativeUiStateSaved = false;
 }
 
 void SAMPAdapter::DisableNativeScoreboard()

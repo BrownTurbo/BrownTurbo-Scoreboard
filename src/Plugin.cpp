@@ -65,6 +65,7 @@ void Plugin::shutdown_for_unload()
 	}
 
 	if (g_pPluginInstance) {
+		g_pPluginInstance->render.GetGUI().CloseScoreboard();
 		g_pPluginInstance->render.Unhook();
 	}
 

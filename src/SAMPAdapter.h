@@ -2,10 +2,22 @@
 #include <windows.h>
 #include <cstdint>
 #include <string>
+#include <variant>
+
+#include <sampapi/CChat.h>
 
 typedef void (*ScoreboardTriggerCallback)();
 
 class SAMPAdapter {
+private:
+	using ChatDisplayModeVariant = std::variant<
+		sampapi::v037r1::CChat::DisplayMode,
+		sampapi::v037r3::CChat::DisplayMode,
+		sampapi::v037r5::CChat::DisplayMode,
+		sampapi::v03dl::CChat::DisplayMode>;
+
+	static ChatDisplayModeVariant lastChatMode;
+
 public:
 	enum class Version {
 		Unknown,
@@ -40,6 +52,10 @@ public:
 	static void SetCursorMode(int mode, bool hideCursor);
 	static void EnableHUD(bool enable);
 	static void EnableRadar(bool enable);
+	static void DisableNativeChat();
+	static void RestoreNativeChatState();
+	static void HideNativeUI();
+	static void RestoreNativeUI();
 	static void DisableNativeScoreboard();
 	static bool HookNativeScoreboard(ScoreboardTriggerCallback onTrigger);
 	static void UnhookNativeScoreboard();

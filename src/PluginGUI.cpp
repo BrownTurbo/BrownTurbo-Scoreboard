@@ -166,6 +166,7 @@ bool PluginGUI::OpenScoreboard(bool force)
 	}
 
 	mainWindow = true;
+	SAMPAdapter::HideNativeUI();
 	SAMPAdapter::SetCursorMode(2, false);
 	SAMPAdapter::DisableNativeScoreboard();
 	ClientLog(LogLevel::Info, "Scoreboard open state set");
@@ -181,6 +182,7 @@ void PluginGUI::CloseScoreboard()
 		return;
 	mainWindow = false;
 	SAMPAdapter::SetCursorMode(0, true);
+	SAMPAdapter::RestoreNativeUI();
 	ClientLog(LogLevel::Debug, "Scoreboard closed");
 }
 
@@ -592,8 +594,7 @@ void PluginGUI::drawTable(const ImVec2& size)
 	if (requestPlayerClick && clickedPlayerId != 0xFFFF) {
 		ClientLog(LogLevel::Info, std::format("Scoreboard player-click action sent for player ID {}", clickedPlayerId));
 		SAMPAdapter::SendScoreboardPlayerClick(clickedPlayerId);
-		mainWindow = false;
-		SAMPAdapter::SetCursorMode(0, true);
+		CloseScoreboard();
 	}
 }
 
