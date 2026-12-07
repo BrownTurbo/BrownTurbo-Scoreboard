@@ -15,7 +15,8 @@ PluginGUI* g_pGUIInstance = nullptr;
 enum class ScoreboardRequest : uint8_t {
 	None,
 	Open,
-	Close
+	Close,
+	Toggle
 };
 std::atomic<ScoreboardRequest> g_pendingScoreboardRequest { ScoreboardRequest::None };
 std::atomic<int> g_pendingEnabledState { -1 };
@@ -210,6 +211,11 @@ void PluginGUI::RequestCloseScoreboard()
 	g_pendingScoreboardRequest.store(ScoreboardRequest::Close, std::memory_order_release);
 }
 
+void PluginGUI::RequestToggleScoreboard()
+{
+	g_pendingScoreboardRequest.store(ScoreboardRequest::Toggle, std::memory_order_release);
+}
+
 void PluginGUI::RequestSetEnabled(bool enabled)
 {
 	g_pendingStateSyncRetries.store(0, std::memory_order_release);
@@ -234,6 +240,12 @@ void PluginGUI::ProcessPendingRequests()
 		break;
 	case ScoreboardRequest::Close:
 		CloseScoreboard();
+		break;
+	case ScoreboardRequest::Toggle:
+		if (mainWindow)
+			CloseScoreboard();
+		else
+			OpenScoreboard(true);
 		break;
 	case ScoreboardRequest::None:
 		break;

@@ -13,6 +13,7 @@ public:
 
 	static void RequestOpenScoreboard();
 	static void RequestCloseScoreboard();
+	static void RequestToggleScoreboard();
 	static void RequestSetEnabled(bool enabled);
 	static void RequestStateSync();
 	static PluginGUI* Instance();

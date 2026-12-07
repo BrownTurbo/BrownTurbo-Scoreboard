@@ -118,11 +118,15 @@ void ScoreboardComponent::onPlayerConnect(IPlayer& peer)
 		}
 	}
 
-	// Initialize and apply scoreboard defaults for this connecting player
-	PlayerScoreboardState state;
+	// Initialize scoreboard defaults. Preserve clientReady if ClientReady won the race
+	// and arrived before this connect handler.
+	bool alreadyClientReady = false;
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 		auto existingState = playerStates.find(playerId);
+		PlayerScoreboardState state;
+		alreadyClientReady = existingState != playerStates.end() && existingState->second.clientReady;
+		state.clientReady = alreadyClientReady;
 		state.enabledOverrideSet = existingState != playerStates.end() && existingState->second.enabledOverrideSet;
 		state.disabled = globalDefaults.disabled;
 		state.enabled = state.enabledOverrideSet ? existingState->second.enabled : globalDefaults.enabled;
@@ -131,10 +135,14 @@ void ScoreboardComponent::onPlayerConnect(IPlayer& peer)
 		state.playerClickEnabled = globalDefaults.playerClickEnabled;
 		state.titleOverride = globalDefaults.titleOverride;
 		state.hostnameOverride = globalDefaults.hostnameOverride;
-		playerStates[playerId] = state;
+		playerStates[playerId] = std::move(state);
 	}
 
-	pushScoreboardState(peer);
+	// Normal path: ASI will request a full sync via ClientReady.
+	// If the handshake already arrived, push the freshly initialized defaults now.
+	if (alreadyClientReady) {
+		pushScoreboardState(peer);
+	}
 }
 
 void ScoreboardComponent::onPlayerDisconnect(IPlayer& peer, PeerDisconnectReason)
@@ -170,8 +178,33 @@ bool ScoreboardComponent::onReceive(IPlayer& peer, NetworkBitStream& bs)
 		return false;
 	}
 
+	const uint16_t playerId = static_cast<uint16_t>(peer.getID());
+
 	if (action == static_cast<uint8_t>(ScoreboardProtocol::Action::ClientReady)) {
+		bool firstReady = false;
+		{
+			std::lock_guard<std::mutex> lock(scoreboardStateMutex);
+			auto& state = playerStates[playerId];
+			firstReady = !state.clientReady;
+			state.clientReady = true;
+		}
+
 		pushScoreboardState(peer);
+
+		if (firstReady && pawn_component_) {
+			if (core_) {
+				core_->logLn(LogLevel::Message, "Scoreboard: player %u ASI client ready (protocol v%u)", static_cast<unsigned>(playerId), static_cast<unsigned>(peerVersion));
+			}
+			auto callReady = [playerId](IPawnScript* script) {
+				if (script && script->IsLoaded()) {
+					script->Call("OnPlayerScoreboardReady", DefaultReturnValue_False, static_cast<cell>(playerId));
+				}
+			};
+			callReady(pawn_component_->mainScript());
+			for (IPawnScript* script : pawn_component_->sideScripts()) {
+				callReady(script);
+			}
+		}
 		return false;
 	}
 
@@ -179,7 +212,7 @@ bool ScoreboardComponent::onReceive(IPlayer& peer, NetworkBitStream& bs)
 		return false;
 	if (!bs.Read(targetId)) {
 		if (core_) {
-			core_->logLn(LogLevel::Warning, "Scoreboard: received malformed player-click RPC from player %u", static_cast<unsigned>(peer.getID()));
+			core_->logLn(LogLevel::Warning, "Scoreboard: received malformed player-click RPC from player %u", static_cast<unsigned>(playerId));
 		}
 		return false;
 	}
@@ -188,13 +221,15 @@ bool ScoreboardComponent::onReceive(IPlayer& peer, NetworkBitStream& bs)
 	if (!target)
 		return false;
 
-	const uint16_t playerId = static_cast<uint16_t>(peer.getID());
 	{
 		std::lock_guard<std::mutex> lock(scoreboardStateMutex);
 		auto state = playerStates.find(playerId);
-		if (state == playerStates.end() || state->second.disabled || !state->second.playerClickEnabled)
+		if (state == playerStates.end() || !state->second.clientReady || state->second.disabled || !state->second.playerClickEnabled)
 			return false;
 	}
+
+	if (!pawn_component_)
+		return false;
 
 	auto callCallback = [playerId, targetId](IPawnScript* script) {
 		if (script && script->IsLoaded()) {
@@ -782,23 +817,32 @@ void ScoreboardComponent::pushScoreboardState(IPlayer& peer)
 // Scoreboard Control - Per Player
 // ============================================================================
 
+bool ScoreboardComponent::isPlayerUsingScoreboard(uint16_t playerId)
+{
+	std::lock_guard<std::mutex> lock(scoreboardStateMutex);
+	auto it = playerStates.find(playerId);
+	return it != playerStates.end() && it->second.clientReady;
+}
+
 bool ScoreboardComponent::showPlayerScoreboard(uint16_t playerId)
 {
-	if (!isPlayerScoreboardEnabled(playerId))
+	if (!isPlayerUsingScoreboard(playerId) || !isPlayerScoreboardEnabled(playerId))
 		return false;
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Show);
 }
 
 bool ScoreboardComponent::hidePlayerScoreboard(uint16_t playerId)
 {
+	if (!isPlayerUsingScoreboard(playerId))
+		return false;
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Hide);
 }
 
 bool ScoreboardComponent::togglePlayerScoreboard(uint16_t playerId)
 {
-	if (!isPlayerScoreboardEnabled(playerId))
+	if (!isPlayerUsingScoreboard(playerId) || !isPlayerScoreboardEnabled(playerId))
 		return false;
-	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Show);
+	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Toggle);
 }
 
 bool ScoreboardComponent::setPlayerScoreboardDisabled(uint16_t playerId, bool disabled)
@@ -970,6 +1014,8 @@ bool ScoreboardComponent::resetPlayerScoreboardHostname(uint16_t playerId)
 
 bool ScoreboardComponent::refreshPlayerScoreboard(uint16_t playerId)
 {
+	if (!isPlayerUsingScoreboard(playerId))
+		return false;
 	return sendScoreboardControl(playerId, ScoreboardProtocol::Action::Refresh);
 }
 

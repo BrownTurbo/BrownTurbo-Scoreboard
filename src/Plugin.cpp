@@ -133,6 +133,13 @@ void BackgroundInitializationWorker()
 			rakhook::on_receive_packet += std::bind(&PluginNetworking::onConnectionAccept, &g_pPluginInstance->networking, _1);
 			g_handlersRegistered = true;
 			ClientLog(LogLevel::Info, "All RakHook RPC and packet handlers registered");
+
+			// InitGame may have already been processed before hooks were installed
+			// (late ASI load). Kick off ClientReady retries if we are already in-game.
+			if (SAMPAdapter::GetNetGame() != nullptr) {
+				ClientLog(LogLevel::Info, "Already connected when handlers registered; requesting scoreboard state sync");
+				PluginGUI::RequestStateSync();
+			}
 		}
 	}
 

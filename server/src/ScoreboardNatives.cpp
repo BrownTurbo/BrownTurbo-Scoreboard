@@ -85,6 +85,18 @@ SCRIPT_API(SetPlayerScoreboardCountry, bool(IPlayer& player, const std::string& 
 	return comp->setPlayerCountry(static_cast<uint16_t>(playerId), code, name);
 }
 
+SCRIPT_API(IsPlayerUsingScoreboard, bool(IPlayer& player))
+{
+	ScoreboardComponent* comp = ScoreboardComponent::compo;
+	ICore* core = ScoreboardComponent::core_;
+	if (!comp)
+		return false;
+	const uint16_t playerId = static_cast<uint16_t>(player.getID());
+	if (!core->getPlayers().get(playerId))
+		return false;
+	return comp->isPlayerUsingScoreboard(playerId);
+}
+
 SCRIPT_API(ShowPlayerScoreboard, bool(IPlayer& player))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;

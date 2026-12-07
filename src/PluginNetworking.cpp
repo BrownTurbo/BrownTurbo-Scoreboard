@@ -171,6 +171,11 @@ bool PluginNetworking::onScoreboardRpc(unsigned char& id, RakNet::BitStream* bs)
 		PluginGUI::RequestCloseScoreboard();
 		break;
 	}
+	case ScoreboardProtocol::Action::Toggle: {
+		ClientLog(LogLevel::Debug, "RPC_ScoreboardControl: Action::Toggle");
+		PluginGUI::RequestToggleScoreboard();
+		break;
+	}
 	case ScoreboardProtocol::Action::SetDisabled: {
 		uint8_t disabled = 0;
 		if (bs->Read(disabled)) {

@@ -50,6 +50,7 @@ struct GeoBlock {
 };
 
 struct PlayerScoreboardState {
+	bool clientReady = false;
 	bool disabled = false;
 	bool enabled = false;
 	bool enabledOverrideSet = false;
@@ -109,6 +110,7 @@ public:
 	bool setPlayerCountry(uint16_t playerId, const std::string& code, const std::string& name);
 
 	// Scoreboard Control - Per Player
+	bool isPlayerUsingScoreboard(uint16_t playerId);
 	bool showPlayerScoreboard(uint16_t playerId);
 	bool hidePlayerScoreboard(uint16_t playerId);
 	bool togglePlayerScoreboard(uint16_t playerId);

@@ -29,9 +29,22 @@ public OnFilterScriptExit()
 public OnPlayerConnect(playerid)
 {
     SendClientMessage(playerid, COLOR_INFO, "[Scoreboard Test] Type /sbhelp to see test commands.");
+    // Do not enable here based on IsPlayerUsingScoreboard — the ASI handshake
+    // arrives after connect. Store intent early; apply UI enable on ready.
+    printf("[Scoreboard Test] Pre-ready enable store: result=%d, using_asi=%d, stored=%d",
+        SetPlayerScoreboardEnabled(playerid, true),
+        IsPlayerUsingScoreboard(playerid),
+        IsPlayerScoreboardEnabled(playerid));
+    return 1;
+}
 
-    printf("[Scoreboard Test] Enable request: result=%d, stored_state=%d", SetPlayerScoreboardEnabled(playerid, true), IsPlayerScoreboardEnabled(playerid));
-
+public OnPlayerScoreboardReady(playerid)
+{
+    new message[96];
+    format(message, sizeof(message), "[Scoreboard Test] ASI ready for player %d (using=%d).",
+        playerid, IsPlayerUsingScoreboard(playerid));
+    SendClientMessage(playerid, COLOR_SUCCESS, message);
+    printf("%s enabled=%d", message, IsPlayerScoreboardEnabled(playerid));
     return 1;
 }
 
@@ -99,6 +112,11 @@ stock ShowCountryState(playerid)
 stock ShowPlayerTestState(playerid)
 {
     new message[144], title[128], hostname[128];
+
+    format(message, sizeof(message), "ASI loaded: %s | custom enabled: %d",
+        IsPlayerUsingScoreboard(playerid) ? "yes" : "no",
+        IsPlayerScoreboardEnabled(playerid));
+    SendClientMessage(playerid, COLOR_INFO, message);
 
     format(message, sizeof(message), "Scoreboard: disabled=%d flags=%d hold=%d click=%d",
         IsPlayerScoreboardDisabled(playerid),
@@ -214,10 +232,20 @@ stock ShowGlobalHostname(playerid)
     return 1;
 }
 
+CMD:sbusing(playerid, params[])
+{
+    #pragma unused params
+    new message[96];
+    format(message, sizeof(message), "IsPlayerUsingScoreboard(%d) = %s",
+        playerid, IsPlayerUsingScoreboard(playerid) ? "true" : "false");
+    SendClientMessage(playerid, IsPlayerUsingScoreboard(playerid) ? COLOR_SUCCESS : COLOR_ERROR, message);
+    return 1;
+}
+
 CMD:sbhelp(playerid, params[])
 {
     #pragma unused params
-    SendClientMessage(playerid, COLOR_INFO, "Scoreboard: /sbtest, /sbshow, /sbhide, /sbtoggle, /sbrefresh");
+    SendClientMessage(playerid, COLOR_INFO, "Scoreboard: /sbtest, /sbusing, /sbshow, /sbhide, /sbtoggle, /sbrefresh");
     SendClientMessage(playerid, COLOR_INFO, "Player: /sbtitle <text|reset>, /sbhostname <text|reset>, /sbflags 0|1");
     SendClientMessage(playerid, COLOR_INFO, "/sbhold 0|1, /sbdisable, /sbenable, /sbclick 0|1");
     SendClientMessage(playerid, COLOR_INFO, "Rows: /sbrowhide <player>, /sbrowshow <player>, /sbrowclear");

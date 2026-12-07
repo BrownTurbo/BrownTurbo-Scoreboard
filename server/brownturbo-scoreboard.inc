@@ -61,20 +61,39 @@ native bool:SetPlayerScoreboardCountry(playerid, const code[], const name[]);
 // ============================================================================
 
 /**
- * Forces the custom scoreboard to open. The custom scoreboard must first be enabled
- * with SetPlayerScoreboardEnabled.
+ * Checks whether the player's client has loaded the BrownTurbo-Scoreboard ASI.
+ * Becomes true after the client sends the ClientReady handshake (usually shortly
+ * after spawn / InitGame). Prefer OnPlayerScoreboardReady instead of polling.
+ * @param playerid The player ID.
+ * @return true if the ASI handshake was received for this session, false otherwise.
+ * @note This is independent of IsPlayerScoreboardEnabled (server-side intent).
+ */
+native bool:IsPlayerUsingScoreboard(playerid);
+
+/**
+ * Called once per connection when the player's ASI plugin completes the handshake.
+ * Use this to enable the custom scoreboard or apply per-player settings.
+ * @param playerid The player whose ASI is ready.
+ */
+forward OnPlayerScoreboardReady(playerid);
+
+/**
+ * Forces the custom scoreboard to open. Requires IsPlayerUsingScoreboard and
+ * SetPlayerScoreboardEnabled(playerid, true).
  * @param playerid The player ID.
  */
 native bool:ShowPlayerScoreboard(playerid);
 
 /**
  * Forces the modern scoreboard to close on the player's screen.
+ * Requires IsPlayerUsingScoreboard.
  * @param playerid The player ID.
  */
 native bool:HidePlayerScoreboard(playerid);
 
 /**
- * Toggles the scoreboard on the player's screen.
+ * Toggles the scoreboard open/closed on the player's screen.
+ * Requires IsPlayerUsingScoreboard and an enabled custom scoreboard.
  * @param playerid The player ID.
  */
 native bool:TogglePlayerScoreboard(playerid);
@@ -194,6 +213,7 @@ native bool:ResetPlayerScoreboardHostname(playerid);
 
 /**
  * Forces a manual refresh of player scores and ping data on the player's client.
+ * Requires IsPlayerUsingScoreboard.
  * @param playerid The player ID.
  */
 native bool:RefreshPlayerScoreboard(playerid);

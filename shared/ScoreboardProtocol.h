@@ -28,7 +28,8 @@ enum class Action : uint8_t {
 	ClickPlayer = 12,
 	SetEnabled = 13,
 	ClientReady = 14,
-	PlayerCountry = 15
+	PlayerCountry = 15,
+	Toggle = 16
 };
 
 enum class CountryStatus : uint8_t {
