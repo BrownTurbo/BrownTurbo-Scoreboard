@@ -136,7 +136,7 @@ void BackgroundInitializationWorker()
 
 			// InitGame may have already been processed before hooks were installed
 			// (late ASI load). Kick off ClientReady retries if we are already in-game.
-			if (SAMPAdapter::GetNetGame() != nullptr) {
+			if (SAMPAdapter::IsReady()) {
 				ClientLog(LogLevel::Info, "Already connected when handlers registered; requesting scoreboard state sync");
 				PluginGUI::RequestStateSync();
 			}

@@ -1,22 +1,165 @@
 #pragma once
 #include <windows.h>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <variant>
 
 #include <sampapi/CChat.h>
+#include <sampapi/CDeathWindow.h>
+#include <sampapi/CDialog.h>
+#include <sampapi/CGame.h>
+#include <sampapi/CNetGame.h>
+#include <sampapi/CPlayerPool.h>
+#include <sampapi/CScoreboard.h>
+
+#pragma pack(push, 1)
+namespace sampapi::v037r2 {
+struct CChat {
+	std::uint8_t pad_0[0x64];
+	int m_nMode;
+};
+
+struct CGame;
+struct CPlayerPool;
+
+struct CNetGame {
+	std::uint8_t pad_0[0x121];
+	char m_szHostname[257];
+	std::uint8_t pad_222[0x3DE - 0x222];
+	void** m_pPools;
+};
+
+struct CInput {
+	std::uint8_t pad_0[0x14E0];
+	BOOL m_bEnabled;
+};
+
+struct CDialog {
+	std::uint8_t pad_0[0x28];
+	BOOL m_bIsActive;
+};
+
+struct CScoreboard {
+	BOOL m_bIsEnabled;
+};
+
+struct CDeathWindow {
+	BOOL m_bEnabled;
+};
+}
+
+namespace sampapi::v037r4 {
+struct CChat {
+	std::uint8_t pad_0[0x64];
+	int m_nMode;
+};
+
+struct CGame;
+struct CPlayerPool;
+
+struct CNetGame {
+	std::uint8_t pad_0[0x131];
+	char m_szHostname[257];
+	std::uint8_t pad_232[0x3DE - 0x232];
+	void** m_pPools;
+};
+
+struct CInput {
+	std::uint8_t pad_0[0x14E0];
+	BOOL m_bEnabled;
+};
+
+struct CDialog {
+	std::uint8_t pad_0[0x28];
+	BOOL m_bIsActive;
+};
+
+struct CScoreboard {
+	BOOL m_bIsEnabled;
+};
+
+struct CDeathWindow {
+	BOOL m_bEnabled;
+};
+}
+#pragma pack(pop)
 
 typedef void (*ScoreboardTriggerCallback)();
 
 class SAMPAdapter {
 private:
-	using ChatDisplayModeVariant = std::variant<
-		sampapi::v037r1::CChat::DisplayMode,
-		sampapi::v037r3::CChat::DisplayMode,
-		sampapi::v037r5::CChat::DisplayMode,
-		sampapi::v03dl::CChat::DisplayMode>;
+	using NetGameVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CNetGame*,
+		sampapi::v037r2::CNetGame*,
+		sampapi::v037r3::CNetGame*,
+		sampapi::v037r4::CNetGame*,
+		sampapi::v037r5::CNetGame*,
+		sampapi::v03dl::CNetGame*,
+		void*>;
 
-	static ChatDisplayModeVariant lastChatMode;
+	using PlayerPoolVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CPlayerPool*,
+		sampapi::v037r2::CPlayerPool*,
+		sampapi::v037r3::CPlayerPool*,
+		sampapi::v037r4::CPlayerPool*,
+		sampapi::v037r5::CPlayerPool*,
+		sampapi::v03dl::CPlayerPool*,
+		void*>;
+
+	using ChatVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CChat*,
+		sampapi::v037r2::CChat*,
+		sampapi::v037r3::CChat*,
+		sampapi::v037r4::CChat*,
+		sampapi::v037r5::CChat*,
+		sampapi::v03dl::CChat*,
+		void*>;
+
+	using GameVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CGame*,
+		sampapi::v037r2::CGame*,
+		sampapi::v037r3::CGame*,
+		sampapi::v037r4::CGame*,
+		sampapi::v037r5::CGame*,
+		sampapi::v03dl::CGame*,
+		void*>;
+
+	using DialogVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CDialog*,
+		sampapi::v037r2::CDialog*,
+		sampapi::v037r3::CDialog*,
+		sampapi::v037r4::CDialog*,
+		sampapi::v037r5::CDialog*,
+		sampapi::v03dl::CDialog*,
+		void*>;
+
+	using DeathWindowVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CDeathWindow*,
+		sampapi::v037r2::CDeathWindow*,
+		sampapi::v037r3::CDeathWindow*,
+		sampapi::v037r4::CDeathWindow*,
+		sampapi::v037r5::CDeathWindow*,
+		sampapi::v03dl::CDeathWindow*,
+		void*>;
+
+	using ScoreboardVariant = std::variant<
+		std::nullptr_t,
+		sampapi::v037r1::CScoreboard*,
+		sampapi::v037r2::CScoreboard*,
+		sampapi::v037r3::CScoreboard*,
+		sampapi::v037r4::CScoreboard*,
+		sampapi::v037r5::CScoreboard*,
+		sampapi::v03dl::CScoreboard*,
+		void*>;
+
+	static int lastChatMode;
 
 public:
 	enum class Version {
@@ -35,12 +178,13 @@ public:
 	static const char* GetVersionString();
 	static uintptr_t GetSampBase();
 
-	static void* GetNetGame();
-	static void* GetChat();
-	static void* GetGame();
-	static void* GetDialog();
-	static void* GetScoreboard();
-	static void* GetPlayerPool();
+	static NetGameVariant GetNetGame();
+	static ChatVariant GetChat();
+	static GameVariant GetGame();
+	static DialogVariant GetDialog();
+	static ScoreboardVariant GetScoreboard();
+	static DeathWindowVariant GetDeathWindow();
+	static PlayerPoolVariant GetPlayerPool();
 
 	static bool IsChatInputActive();
 	static bool IsDialogActive();

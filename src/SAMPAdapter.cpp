@@ -4,11 +4,13 @@
 #include "PlayerTracker.h"
 #include "ScoreboardProtocol.h"
 #include "plugin_sa/game_sa/CHud.h"
+#include "plugin_sa/game_sa/CMenuManager.h"
 #include <MinHook.h>
 #include <RakNet/BitStream.h>
 
 #include <sampapi/CChat.h>
 #include <sampapi/CDialog.h>
+#include <sampapi/CDeathWindow.h>
 #include <sampapi/CGame.h>
 #include <sampapi/CInput.h>
 #include <sampapi/CNetGame.h>
@@ -17,6 +19,7 @@
 #include <sampapi/CRemotePlayer.h>
 #include <sampapi/CScoreboard.h>
 #include <sampapi/sampapi.h>
+#include <type_traits>
 
 namespace {
 uintptr_t g_sampBase = 0;
@@ -34,9 +37,11 @@ HookOffsets g_hookOffsets = { 0 };
 struct FallbackOffsets {
 	uintptr_t pNetGame;
 	uintptr_t pChat;
+	uintptr_t pInput;
 	uintptr_t pGame;
 	uintptr_t pDialog;
 	uintptr_t pScoreboard;
+	uintptr_t pDeathWindow;
 	uintptr_t fnSetCursorMode;
 	uintptr_t fnEnableHUD;
 	uintptr_t fnEnableRadar;
@@ -57,6 +62,8 @@ ScoreboardTriggerCallback g_onScoreboardTrigger = nullptr;
 bool g_nativeUiStateSaved = false;
 bool g_previousHudEnabled = true;
 bool g_previousRadarEnabled = true;
+bool g_deathWindowStateSaved = false;
+bool g_previousDeathWindowEnabled = false;
 
 void InvokeScoreboardTrigger()
 {
@@ -94,9 +101,11 @@ void SetupVersionOffsets(SAMPAdapter::Version ver)
 		g_hookOffsets.fnScoreboardEnable = 0x6ADA0;
 		g_fallback.pNetGame = 0x21A100;
 		g_fallback.pChat = 0x21A0EC;
+		g_fallback.pInput = 0x21A0E8;
 		g_fallback.pGame = 0x21A114;
 		g_fallback.pDialog = 0x21A0C0;
 		g_fallback.pScoreboard = 0x21A0BC;
+		g_fallback.pDeathWindow = 0x21A0F4;
 		g_fallback.fnSetCursorMode = 0x9BDC0;
 		g_fallback.fnEnableHUD = 0x9D430;
 		g_fallback.fnEnableRadar = 0x9D3D0;
@@ -115,9 +124,11 @@ void SetupVersionOffsets(SAMPAdapter::Version ver)
 		g_hookOffsets.fnScoreboardEnable = 0x6ED70;
 		g_fallback.pNetGame = 0x26EA0C;
 		g_fallback.pChat = 0x26E9F8;
+		g_fallback.pInput = 0x26E9FC;
 		g_fallback.pGame = 0x26EA24;
 		g_fallback.pDialog = 0x26E9C8;
 		g_fallback.pScoreboard = 0x26E9C4;
+		g_fallback.pDeathWindow = 0x26EA00;
 		g_fallback.fnSetCursorMode = 0xA0750;
 		g_fallback.fnEnableHUD = 0xA0D60;
 		g_fallback.fnEnableRadar = 0xA0D00;
@@ -186,7 +197,7 @@ bool SyncPool(TNetGame* netGame, PlayerTracker& tracker, uint16_t localId)
 }
 }
 
-SAMPAdapter::ChatDisplayModeVariant SAMPAdapter::lastChatMode = sampapi::v037r1::CChat::DISPLAY_MODE_OFF;
+int SAMPAdapter::lastChatMode = sampapi::v037r1::CChat::DISPLAY_MODE_OFF;
 
 bool SAMPAdapter::Initialize()
 {
@@ -265,7 +276,13 @@ bool SAMPAdapter::IsReady()
 		if (!Initialize())
 			return false;
 	}
-	return (GetNetGame() != nullptr);
+	return std::visit([](auto netGame) {
+		using NetGameType = decltype(netGame);
+		if constexpr (std::is_same_v<NetGameType, std::nullptr_t>)
+			return false;
+		else
+			return netGame != nullptr;
+	}, GetNetGame());
 }
 
 SAMPAdapter::Version SAMPAdapter::GetVersion()
@@ -301,211 +318,284 @@ const char* SAMPAdapter::GetVersionString()
 	}
 }
 
-void* SAMPAdapter::GetNetGame()
+SAMPAdapter::NetGameVariant SAMPAdapter::GetNetGame()
 {
 	if (!g_sampBase)
-		return nullptr;
+		return std::nullptr_t {};
 	switch (g_version) {
 	case Version::V037_R1:
 		return sampapi::v037r1::RefNetGame();
+	case Version::V037_R2:
+		if (!g_fallback.pNetGame)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r2::CNetGame**>(g_sampBase + g_fallback.pNetGame);
 	case Version::V037_R3:
 		return sampapi::v037r3::RefNetGame();
+	case Version::V037_R4:
+		if (!g_fallback.pNetGame)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r4::CNetGame**>(g_sampBase + g_fallback.pNetGame);
 	case Version::V037_R5:
 		return sampapi::v037r5::RefNetGame();
 	case Version::V03_DL:
 		return sampapi::v03dl::RefNetGame();
 	default:
 		if (!g_fallback.pNetGame)
-			return nullptr;
+			return std::nullptr_t {};
 		return *reinterpret_cast<void**>(g_sampBase + g_fallback.pNetGame);
 	}
 }
 
-void* SAMPAdapter::GetChat()
+SAMPAdapter::ChatVariant SAMPAdapter::GetChat()
 {
 	if (!g_sampBase)
-		return nullptr;
+		return std::nullptr_t {};
 	switch (g_version) {
 	case Version::V037_R1:
 		return sampapi::v037r1::RefChat();
+	case Version::V037_R2:
+		if (!g_fallback.pChat)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r2::CChat**>(g_sampBase + g_fallback.pChat);
 	case Version::V037_R3:
 		return sampapi::v037r3::RefChat();
+	case Version::V037_R4:
+		if (!g_fallback.pChat)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r4::CChat**>(g_sampBase + g_fallback.pChat);
 	case Version::V037_R5:
 		return sampapi::v037r5::RefChat();
 	case Version::V03_DL:
 		return sampapi::v03dl::RefChat();
 	default:
 		if (!g_fallback.pChat)
-			return nullptr;
+			return std::nullptr_t {};
 		return *reinterpret_cast<void**>(g_sampBase + g_fallback.pChat);
 	}
 }
 
-void* SAMPAdapter::GetGame()
+SAMPAdapter::GameVariant SAMPAdapter::GetGame()
 {
 	if (!g_sampBase)
-		return nullptr;
+		return std::nullptr_t {};
 	switch (g_version) {
 	case Version::V037_R1:
 		return sampapi::v037r1::RefGame();
+	case Version::V037_R2:
+		if (!g_fallback.pGame)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r2::CGame**>(g_sampBase + g_fallback.pGame);
 	case Version::V037_R3:
 		return sampapi::v037r3::RefGame();
+	case Version::V037_R4:
+		if (!g_fallback.pGame)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r4::CGame**>(g_sampBase + g_fallback.pGame);
 	case Version::V037_R5:
 		return sampapi::v037r5::RefGame();
 	case Version::V03_DL:
 		return sampapi::v03dl::RefGame();
 	default:
 		if (!g_fallback.pGame)
-			return nullptr;
+			return std::nullptr_t {};
 		return *reinterpret_cast<void**>(g_sampBase + g_fallback.pGame);
 	}
 }
 
-void* SAMPAdapter::GetDialog()
+SAMPAdapter::DialogVariant SAMPAdapter::GetDialog()
 {
 	if (!g_sampBase)
-		return nullptr;
+		return std::nullptr_t {};
 	switch (g_version) {
 	case Version::V037_R1:
 		return sampapi::v037r1::RefDialog();
+	case Version::V037_R2:
+		if (!g_fallback.pDialog)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r2::CDialog**>(g_sampBase + g_fallback.pDialog);
 	case Version::V037_R3:
 		return sampapi::v037r3::RefDialog();
+	case Version::V037_R4:
+		if (!g_fallback.pDialog)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r4::CDialog**>(g_sampBase + g_fallback.pDialog);
 	case Version::V037_R5:
 		return sampapi::v037r5::RefDialog();
 	case Version::V03_DL:
 		return sampapi::v03dl::RefDialog();
 	default:
 		if (!g_fallback.pDialog)
-			return nullptr;
+			return std::nullptr_t {};
 		return *reinterpret_cast<void**>(g_sampBase + g_fallback.pDialog);
 	}
 }
 
-void* SAMPAdapter::GetScoreboard()
+SAMPAdapter::ScoreboardVariant SAMPAdapter::GetScoreboard()
 {
 	if (!g_sampBase)
-		return nullptr;
+		return std::nullptr_t {};
 	switch (g_version) {
 	case Version::V037_R1:
 		return sampapi::v037r1::RefScoreboard();
+	case Version::V037_R2:
+		if (!g_fallback.pScoreboard)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r2::CScoreboard**>(g_sampBase + g_fallback.pScoreboard);
 	case Version::V037_R3:
 		return sampapi::v037r3::RefScoreboard();
+	case Version::V037_R4:
+		if (!g_fallback.pScoreboard)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r4::CScoreboard**>(g_sampBase + g_fallback.pScoreboard);
 	case Version::V037_R5:
 		return sampapi::v037r5::RefScoreboard();
 	case Version::V03_DL:
 		return sampapi::v03dl::RefScoreboard();
 	default:
 		if (!g_fallback.pScoreboard)
-			return nullptr;
+			return std::nullptr_t {};
 		return *reinterpret_cast<void**>(g_sampBase + g_fallback.pScoreboard);
 	}
 }
 
-void* SAMPAdapter::GetPlayerPool()
+SAMPAdapter::DeathWindowVariant SAMPAdapter::GetDeathWindow()
 {
 	if (!g_sampBase)
-		return nullptr;
+		return std::nullptr_t {};
 	switch (g_version) {
-	case Version::V037_R1: {
-		auto* ng = sampapi::v037r1::RefNetGame();
-		return ng ? ng->GetPlayerPool() : nullptr;
+	case Version::V037_R1:
+		return sampapi::v037r1::RefDeathWindow();
+	case Version::V037_R2:
+		if (!g_fallback.pDeathWindow)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r2::CDeathWindow**>(g_sampBase + g_fallback.pDeathWindow);
+	case Version::V037_R3:
+		return sampapi::v037r3::RefDeathWindow();
+	case Version::V037_R4:
+		if (!g_fallback.pDeathWindow)
+			return std::nullptr_t {};
+		return *reinterpret_cast<sampapi::v037r4::CDeathWindow**>(g_sampBase + g_fallback.pDeathWindow);
+	case Version::V037_R5:
+		return sampapi::v037r5::RefDeathWindow();
+	case Version::V03_DL:
+		return sampapi::v03dl::RefDeathWindow();
+	default:
+		return std::nullptr_t {};
 	}
-	case Version::V037_R3: {
-		auto* ng = sampapi::v037r3::RefNetGame();
-		return ng ? ng->GetPlayerPool() : nullptr;
-	}
-	case Version::V037_R5: {
-		auto* ng = sampapi::v037r5::RefNetGame();
-		return ng ? ng->GetPlayerPool() : nullptr;
-	}
-	case Version::V03_DL: {
-		auto* ng = sampapi::v03dl::RefNetGame();
-		return ng ? ng->GetPlayerPool() : nullptr;
-	}
-	default: {
-		void* pNetGame = GetNetGame();
-		if (!pNetGame || !g_fallback.playerPoolOffset)
+}
+
+SAMPAdapter::PlayerPoolVariant SAMPAdapter::GetPlayerPool()
+{
+	auto getFallbackPlayerPool = [](void* netGame) -> void* {
+		if (!netGame || !g_fallback.playerPoolOffset)
 			return nullptr;
-		void** pPools = *reinterpret_cast<void***>(reinterpret_cast<uintptr_t>(pNetGame) + g_fallback.playerPoolOffset);
-		if (!pPools)
-			return nullptr;
-		return pPools[6];
-	}
-	}
+		void** pools = *reinterpret_cast<void***>(reinterpret_cast<uintptr_t>(netGame) + g_fallback.playerPoolOffset);
+		return pools ? pools[6] : nullptr;
+	};
+
+	return std::visit([&](auto netGame) -> PlayerPoolVariant {
+		using NetGameType = decltype(netGame);
+		if constexpr (std::is_same_v<NetGameType, std::nullptr_t>) {
+			return std::nullptr_t {};
+		} else if constexpr (std::is_same_v<NetGameType, sampapi::v037r2::CNetGame*>) {
+			void* pool = netGame && netGame->m_pPools ? netGame->m_pPools[6] : nullptr;
+			return pool ? PlayerPoolVariant{ reinterpret_cast<sampapi::v037r2::CPlayerPool*>(pool) } : PlayerPoolVariant{ std::nullptr_t {} };
+		} else if constexpr (std::is_same_v<NetGameType, sampapi::v037r4::CNetGame*>) {
+			void* pool = netGame && netGame->m_pPools ? netGame->m_pPools[6] : nullptr;
+			return pool ? PlayerPoolVariant{ reinterpret_cast<sampapi::v037r4::CPlayerPool*>(pool) } : PlayerPoolVariant{ std::nullptr_t {} };
+		} else if constexpr (std::is_same_v<NetGameType, void*>) {
+			void* pool = getFallbackPlayerPool(netGame);
+			return pool ? PlayerPoolVariant{ pool } : PlayerPoolVariant{ std::nullptr_t {} };
+		} else {
+			return netGame ? PlayerPoolVariant{ netGame->GetPlayerPool() } : PlayerPoolVariant{ std::nullptr_t {} };
+		}
+	}, GetNetGame());
 }
 
 bool SAMPAdapter::IsChatInputActive()
 {
 	if (!g_sampBase)
 		return false;
+
+	bool hasInputBox = true;
+	bool inputBoxEnabled = false;
 	switch (g_version) {
 	case Version::V037_R1: {
 		auto* input = sampapi::v037r1::RefInputBox();
-		if (!input || !input->m_bEnabled)
-			return false;
-		auto* chat = sampapi::v037r1::RefChat();
-		return (chat && chat->GetMode() == 2);
+		inputBoxEnabled = input && input->m_bEnabled;
+		break;
+	}
+	case Version::V037_R2: {
+		if (g_fallback.pInput) {
+			auto* input = *reinterpret_cast<sampapi::v037r2::CInput**>(g_sampBase + g_fallback.pInput);
+			inputBoxEnabled = input && input->m_bEnabled;
+		}
+		break;
 	}
 	case Version::V037_R3: {
 		auto* input = sampapi::v037r3::RefInputBox();
-		if (!input || !input->m_bEnabled)
-			return false;
-		auto* chat = sampapi::v037r3::RefChat();
-		return (chat && chat->GetMode() == 2);
+		inputBoxEnabled = input && input->m_bEnabled;
+		break;
+	}
+	case Version::V037_R4: {
+		if (g_fallback.pInput) {
+			auto* input = *reinterpret_cast<sampapi::v037r4::CInput**>(g_sampBase + g_fallback.pInput);
+			inputBoxEnabled = input && input->m_bEnabled;
+		}
+		break;
 	}
 	case Version::V037_R5: {
 		auto* input = sampapi::v037r5::RefInputBox();
-		if (!input || !input->m_bEnabled)
-			return false;
-		auto* chat = sampapi::v037r5::RefChat();
-		return (chat && chat->GetMode() == 2);
+		inputBoxEnabled = input && input->m_bEnabled;
+		break;
 	}
 	case Version::V03_DL: {
 		auto* input = sampapi::v03dl::RefInputBox();
-		if (!input || !input->m_bEnabled)
+		inputBoxEnabled = input && input->m_bEnabled;
+		break;
+	}
+	default:
+		hasInputBox = false;
+		break;
+	}
+
+	if (hasInputBox && !inputBoxEnabled)
+		return false;
+
+	return std::visit([](auto chat) {
+		using ChatType = decltype(chat);
+		if constexpr (std::is_same_v<ChatType, std::nullptr_t>) {
 			return false;
-		auto* chat = sampapi::v03dl::RefChat();
-		return (chat && chat->GetMode() == 2);
-	}
-	default: {
-		void* pChat = GetChat();
-		if (!pChat)
-			return false;
-		int mode = *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64);
-		return (mode == 2);
-	}
-	}
+		} else if constexpr (std::is_same_v<ChatType, void*>) {
+			if (!chat)
+				return false;
+			return *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(chat) + 0x64) == 2;
+		} else if constexpr (
+			std::is_same_v<ChatType, sampapi::v037r2::CChat*> ||
+			std::is_same_v<ChatType, sampapi::v037r4::CChat*>) {
+			return chat && chat->m_nMode == 2;
+		} else {
+			return chat && chat->GetMode() == 2;
+		}
+	}, GetChat());
 }
 
 bool SAMPAdapter::IsDialogActive()
 {
 	if (!g_sampBase)
 		return false;
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* dlg = sampapi::v037r1::RefDialog();
-		return (dlg && dlg->m_bIsActive);
-	}
-	case Version::V037_R3: {
-		auto* dlg = sampapi::v037r3::RefDialog();
-		return (dlg && dlg->m_bIsActive);
-	}
-	case Version::V037_R5: {
-		auto* dlg = sampapi::v037r5::RefDialog();
-		return (dlg && dlg->m_bIsActive);
-	}
-	case Version::V03_DL: {
-		auto* dlg = sampapi::v03dl::RefDialog();
-		return (dlg && dlg->m_bIsActive);
-	}
-	default: {
-		void* pDialog = GetDialog();
-		if (!pDialog)
+	return std::visit([](auto dialog) {
+		using DialogType = decltype(dialog);
+		if constexpr (std::is_same_v<DialogType, std::nullptr_t>) {
 			return false;
-		int active = *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pDialog) + 0x28);
-		return (active != 0);
-	}
-	}
+		} else if constexpr (std::is_same_v<DialogType, void*>) {
+			if (!dialog)
+				return false;
+			return *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(dialog) + 0x28) != 0;
+		} else {
+			return dialog && dialog->m_bIsActive;
+		}
+	}, GetDialog());
 }
 
 bool SAMPAdapter::IsMenuOpened()
@@ -513,26 +603,18 @@ bool SAMPAdapter::IsMenuOpened()
 	if (!g_sampBase)
 		return false;
 
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* game = sampapi::v037r1::RefGame();
-		return game && game->IsMenuVisible();
-	}
-	case Version::V037_R3: {
-		auto* game = sampapi::v037r3::RefGame();
-		return game && game->IsMenuVisible();
-	}
-	case Version::V037_R5: {
-		auto* game = sampapi::v037r5::RefGame();
-		return game && game->IsMenuVisible();
-	}
-	case Version::V03_DL: {
-		auto* game = sampapi::v03dl::RefGame();
-		return game && game->IsMenuVisible();
-	}
-	default:
-		return false;
-	}
+	return std::visit([](auto game) {
+		using GameType = decltype(game);
+		if constexpr (std::is_same_v<GameType, std::nullptr_t> || std::is_same_v<GameType, void*>) {
+			return false;
+		} else if constexpr (
+			std::is_same_v<GameType, sampapi::v037r2::CGame*> ||
+			std::is_same_v<GameType, sampapi::v037r4::CGame*>) {
+			return game && FrontEndMenuManager.m_bMenuActive;
+		} else {
+			return game && game->IsMenuVisible();
+		}
+	}, GetGame());
 }
 
 const char* SAMPAdapter::GetHostname()
@@ -544,9 +626,19 @@ const char* SAMPAdapter::GetHostname()
 		auto* ng = sampapi::v037r1::RefNetGame();
 		return (ng && ng->m_szHostname[0]) ? ng->m_szHostname : "SA-MP Server";
 	}
+	case Version::V037_R2: {
+		auto netGame = GetNetGame();
+		auto* ng = std::get_if<sampapi::v037r2::CNetGame*>(&netGame);
+		return (ng && *ng && (*ng)->m_szHostname[0]) ? (*ng)->m_szHostname : "SA-MP Server";
+	}
 	case Version::V037_R3: {
 		auto* ng = sampapi::v037r3::RefNetGame();
 		return (ng && ng->m_szHostname[0]) ? ng->m_szHostname : "SA-MP Server";
+	}
+	case Version::V037_R4: {
+		auto netGame = GetNetGame();
+		auto* ng = std::get_if<sampapi::v037r4::CNetGame*>(&netGame);
+		return (ng && *ng && (*ng)->m_szHostname[0]) ? (*ng)->m_szHostname : "SA-MP Server";
 	}
 	case Version::V037_R5: {
 		auto* ng = sampapi::v037r5::RefNetGame();
@@ -557,7 +649,13 @@ const char* SAMPAdapter::GetHostname()
 		return (ng && ng->m_szHostname[0]) ? ng->m_szHostname : "SA-MP Server";
 	}
 	default: {
-		void* pNetGame = GetNetGame();
+		void* pNetGame = std::visit([](auto netGame) -> void* {
+			using NetGameType = decltype(netGame);
+			if constexpr (std::is_same_v<NetGameType, std::nullptr_t>)
+				return nullptr;
+			else
+				return static_cast<void*>(netGame);
+		}, GetNetGame());
 		if (!pNetGame || !g_fallback.hostnameOffset)
 			return "SA-MP Server";
 		return reinterpret_cast<const char*>(reinterpret_cast<uintptr_t>(pNetGame) + g_fallback.hostnameOffset);
@@ -658,211 +756,118 @@ void SAMPAdapter::SetCursorMode(int mode, bool hideCursor)
 {
 	if (!g_sampBase)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* game = sampapi::v037r1::RefGame();
-		if (game)
-			game->SetCursorMode(mode, hideCursor ? 1 : 0);
-		return;
-	}
-	case Version::V037_R3: {
-		auto* game = sampapi::v037r3::RefGame();
-		if (game)
-			game->SetCursorMode(mode, hideCursor ? 1 : 0);
-		return;
-	}
-	case Version::V037_R5: {
-		auto* game = sampapi::v037r5::RefGame();
-		if (game)
-			game->SetCursorMode(mode, hideCursor ? 1 : 0);
-		return;
-	}
-	case Version::V03_DL: {
-		auto* game = sampapi::v03dl::RefGame();
-		if (game)
-			game->SetCursorMode(mode, hideCursor ? 1 : 0);
-		return;
-	}
-	default: {
-		void* pGame = GetGame();
-		if (!pGame || !g_fallback.fnSetCursorMode)
-			return;
-		typedef void(__thiscall * SetCursorMode_t)(void*, int, BOOL);
-		reinterpret_cast<SetCursorMode_t>(g_sampBase + g_fallback.fnSetCursorMode)(pGame, mode, hideCursor ? 1 : 0);
-		return;
-	}
-	}
+	std::visit([&](auto game) {
+		using GameType = decltype(game);
+		if constexpr (
+			std::is_same_v<GameType, void*> ||
+			std::is_same_v<GameType, sampapi::v037r2::CGame*> ||
+			std::is_same_v<GameType, sampapi::v037r4::CGame*>) {
+			if (game && g_fallback.fnSetCursorMode) {
+				using SetCursorMode_t = void(__thiscall*)(void*, int, BOOL);
+				reinterpret_cast<SetCursorMode_t>(g_sampBase + g_fallback.fnSetCursorMode)(static_cast<void*>(game), mode, hideCursor ? TRUE : FALSE);
+			}
+		} else if constexpr (!std::is_same_v<GameType, std::nullptr_t>) {
+			if (game)
+				game->SetCursorMode(mode, hideCursor ? 1 : 0);
+		}
+	}, GetGame());
 }
 
 void SAMPAdapter::EnableHUD(bool enable)
 {
 	if (!g_sampBase)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* game = sampapi::v037r1::RefGame();
-		if (game)
-			game->EnableHUD(enable ? 1 : 0);
-		return;
-	}
-	case Version::V037_R3: {
-		auto* game = sampapi::v037r3::RefGame();
-		if (game)
-			game->EnableHUD(enable ? 1 : 0);
-		return;
-	}
-	case Version::V037_R5: {
-		auto* game = sampapi::v037r5::RefGame();
-		if (game)
-			game->EnableHUD(enable ? 1 : 0);
-		return;
-	}
-	case Version::V03_DL: {
-		auto* game = sampapi::v03dl::RefGame();
-		if (game)
-			game->EnableHUD(enable ? 1 : 0);
-		return;
-	}
-	default: {
-		void* pGame = GetGame();
-		if (!pGame || !g_fallback.fnEnableHUD)
-			return;
-		typedef void(__thiscall * EnableHUD_t)(void*, BOOL);
-		reinterpret_cast<EnableHUD_t>(g_sampBase + g_fallback.fnEnableHUD)(pGame, enable ? 1 : 0);
-		return;
-	}
-	}
+	std::visit([&](auto game) {
+		using GameType = decltype(game);
+		if constexpr (
+			std::is_same_v<GameType, void*> ||
+			std::is_same_v<GameType, sampapi::v037r2::CGame*> ||
+			std::is_same_v<GameType, sampapi::v037r4::CGame*>) {
+			if (game && g_fallback.fnEnableHUD) {
+				using EnableHUD_t = void(__thiscall*)(void*, BOOL);
+				reinterpret_cast<EnableHUD_t>(g_sampBase + g_fallback.fnEnableHUD)(static_cast<void*>(game), enable ? TRUE : FALSE);
+			}
+		} else if constexpr (!std::is_same_v<GameType, std::nullptr_t>) {
+			if (game)
+				game->EnableHUD(enable ? 1 : 0);
+		}
+	}, GetGame());
 }
 
 void SAMPAdapter::EnableRadar(bool enable)
 {
 	if (!g_sampBase)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* game = sampapi::v037r1::RefGame();
-		if (game)
-			game->EnableRadar(enable ? 1 : 0);
-		return;
-	}
-	case Version::V037_R3: {
-		auto* game = sampapi::v037r3::RefGame();
-		if (game)
-			game->EnableRadar(enable ? 1 : 0);
-		return;
-	}
-	case Version::V037_R5: {
-		auto* game = sampapi::v037r5::RefGame();
-		if (game)
-			game->EnableRadar(enable ? 1 : 0);
-		return;
-	}
-	case Version::V03_DL: {
-		auto* game = sampapi::v03dl::RefGame();
-		if (game)
-			game->EnableRadar(enable ? 1 : 0);
-		return;
-	}
-	default: {
-		void* pGame = GetGame();
-		if (!pGame || !g_fallback.fnEnableRadar)
-			return;
-		typedef void(__thiscall * EnableRadar_t)(void*, BOOL);
-		reinterpret_cast<EnableRadar_t>(g_sampBase + g_fallback.fnEnableRadar)(pGame, enable ? 1 : 0);
-		return;
-	}
-	}
+	std::visit([&](auto game) {
+		using GameType = decltype(game);
+		if constexpr (
+			std::is_same_v<GameType, void*> ||
+			std::is_same_v<GameType, sampapi::v037r2::CGame*> ||
+			std::is_same_v<GameType, sampapi::v037r4::CGame*>) {
+			if (game && g_fallback.fnEnableRadar) {
+				using EnableRadar_t = void(__thiscall*)(void*, BOOL);
+				reinterpret_cast<EnableRadar_t>(g_sampBase + g_fallback.fnEnableRadar)(static_cast<void*>(game), enable ? TRUE : FALSE);
+			}
+		} else if constexpr (!std::is_same_v<GameType, std::nullptr_t>) {
+			if (game)
+				game->EnableRadar(enable ? 1 : 0);
+		}
+	}, GetGame());
 }
 
 void SAMPAdapter::DisableNativeChat()
 {
 	if (!g_sampBase)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		if (auto* pChat = sampapi::v037r1::RefChat()) {
-			SAMPAdapter::lastChatMode = (sampapi::v037r1::CChat::DisplayMode)(pChat->m_nMode);
-			pChat->m_nMode = sampapi::v037r1::CChat::DisplayMode::DISPLAY_MODE_OFF;
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	case Version::V037_R3: {
-		if (auto* pChat = sampapi::v037r3::RefChat()) {
-			SAMPAdapter::lastChatMode = (sampapi::v037r3::CChat::DisplayMode)(pChat->m_nMode);
-			pChat->m_nMode = sampapi::v037r3::CChat::DisplayMode::DISPLAY_MODE_OFF;
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	case Version::V037_R5: {
-		if (auto* pChat = sampapi::v037r5::RefChat()) {
-			SAMPAdapter::lastChatMode = (sampapi::v037r5::CChat::DisplayMode)(pChat->m_nMode);
-			pChat->m_nMode = sampapi::v037r5::CChat::DisplayMode::DISPLAY_MODE_OFF;
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	case Version::V03_DL: {
-		if (auto* pChat = sampapi::v03dl::RefChat()) {
-			SAMPAdapter::lastChatMode = (sampapi::v03dl::CChat::DisplayMode)(pChat->m_nMode);
-			pChat->m_nMode = sampapi::v03dl::CChat::DisplayMode::DISPLAY_MODE_OFF;
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	default: {
-		void* pChat = GetChat();
-		if (!pChat)
+	std::visit([](auto chat) {
+		using ChatType = decltype(chat);
+		if constexpr (std::is_same_v<ChatType, std::nullptr_t>) {
 			return;
-		SAMPAdapter::lastChatMode = (sampapi::v037r1::CChat::DisplayMode)(*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64));
-		*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64) = sampapi::v037r1::CChat::DisplayMode::DISPLAY_MODE_OFF;
-		return;
-	}
-	}
+		} else if constexpr (std::is_same_v<ChatType, void*>) {
+			if (!chat)
+				return;
+			auto* mode = reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(chat) + 0x64);
+			SAMPAdapter::lastChatMode = *mode;
+			*mode = sampapi::v037r1::CChat::DISPLAY_MODE_OFF;
+		} else {
+			if (!chat)
+				return;
+			SAMPAdapter::lastChatMode = chat->m_nMode;
+			chat->m_nMode = sampapi::v037r1::CChat::DISPLAY_MODE_OFF;
+			if constexpr (
+				!std::is_same_v<ChatType, sampapi::v037r2::CChat*> &&
+				!std::is_same_v<ChatType, sampapi::v037r4::CChat*>) {
+				chat->m_bRedraw = TRUE;
+			}
+		}
+	}, GetChat());
 }
 
 void SAMPAdapter::RestoreNativeChatState()
 {
 	if (!g_sampBase)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		if (auto* pChat = sampapi::v037r1::RefChat()) {
-			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	case Version::V037_R3: {
-		if (auto* pChat = sampapi::v037r3::RefChat()) {
-			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	case Version::V037_R5: {
-		if (auto* pChat = sampapi::v037r5::RefChat()) {
-			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	case Version::V03_DL: {
-		if (auto* pChat = sampapi::v03dl::RefChat()) {
-			pChat->m_nMode = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
-			pChat->m_bRedraw = true;
-		}
-		return;
-	}
-	default: {
-		void* pChat = GetChat();
-		if (!pChat)
+	const int previousMode = SAMPAdapter::lastChatMode;
+
+	std::visit([previousMode](auto chat) {
+		using ChatType = decltype(chat);
+		if constexpr (std::is_same_v<ChatType, std::nullptr_t>) {
 			return;
-		*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(pChat) + 0x64) = std::visit([](auto mode) { return static_cast<int>(mode); }, SAMPAdapter::lastChatMode);
-		return;
-	}
-	}
+		} else if constexpr (std::is_same_v<ChatType, void*>) {
+			if (chat) {
+				*reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(chat) + 0x64) = previousMode;
+			}
+		} else {
+			if (chat) {
+				chat->m_nMode = previousMode;
+				if constexpr (
+					!std::is_same_v<ChatType, sampapi::v037r2::CChat*> &&
+					!std::is_same_v<ChatType, sampapi::v037r4::CChat*>) {
+					chat->m_bRedraw = TRUE;
+				}
+			}
+		}
+	}, GetChat());
 }
 
 void SAMPAdapter::HideNativeUI()
@@ -872,6 +877,26 @@ void SAMPAdapter::HideNativeUI()
 
 	g_previousHudEnabled = CHud::m_Wants_To_Draw_Hud;
 	g_previousRadarEnabled = !CHud::bScriptDontDisplayRadar;
+	g_deathWindowStateSaved = std::visit([](auto deathWindow) {
+		using DeathWindowType = decltype(deathWindow);
+		if constexpr (std::is_same_v<DeathWindowType, std::nullptr_t>) {
+			return false;
+		} else if constexpr (std::is_same_v<DeathWindowType, void*>) {
+			if (!deathWindow)
+				return false;
+			auto* enabled = static_cast<BOOL*>(deathWindow);
+			g_previousDeathWindowEnabled = *enabled != FALSE;
+			*enabled = FALSE;
+			return true;
+		} else {
+			if (!deathWindow)
+				return false;
+			g_previousDeathWindowEnabled = deathWindow->m_bEnabled != 0;
+			deathWindow->m_bEnabled = FALSE;
+			return true;
+		}
+	}, GetDeathWindow());
+
 	DisableNativeChat();
 	g_nativeUiStateSaved = true;
 	EnableHUD(false);
@@ -886,6 +911,21 @@ void SAMPAdapter::RestoreNativeUI()
 	EnableHUD(g_previousHudEnabled);
 	EnableRadar(g_previousRadarEnabled);
 	RestoreNativeChatState();
+	std::visit([](auto deathWindow) {
+		using DeathWindowType = decltype(deathWindow);
+		if constexpr (std::is_same_v<DeathWindowType, std::nullptr_t>) {
+			return;
+		} else if constexpr (std::is_same_v<DeathWindowType, void*>) {
+			if (deathWindow && g_deathWindowStateSaved) {
+				auto* enabled = static_cast<BOOL*>(deathWindow);
+				*enabled = g_previousDeathWindowEnabled ? TRUE : FALSE;
+			}
+		} else {
+			if (deathWindow && g_deathWindowStateSaved)
+				deathWindow->m_bEnabled = g_previousDeathWindowEnabled ? TRUE : FALSE;
+		}
+	}, GetDeathWindow());
+	g_deathWindowStateSaved = false;
 	g_nativeUiStateSaved = false;
 }
 
@@ -893,39 +933,16 @@ void SAMPAdapter::DisableNativeScoreboard()
 {
 	if (!g_sampBase)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* sb = sampapi::v037r1::RefScoreboard();
-		if (sb)
-			sb->m_bIsEnabled = 0;
-		return;
-	}
-	case Version::V037_R3: {
-		auto* sb = sampapi::v037r3::RefScoreboard();
-		if (sb)
-			sb->m_bIsEnabled = 0;
-		return;
-	}
-	case Version::V037_R5: {
-		auto* sb = sampapi::v037r5::RefScoreboard();
-		if (sb)
-			sb->m_bIsEnabled = 0;
-		return;
-	}
-	case Version::V03_DL: {
-		auto* sb = sampapi::v03dl::RefScoreboard();
-		if (sb)
-			sb->m_bIsEnabled = 0;
-		return;
-	}
-	default: {
-		void* pScoreboard = GetScoreboard();
-		if (pScoreboard) {
-			*reinterpret_cast<int*>(pScoreboard) = 0;
+	std::visit([](auto scoreboard) {
+		using ScoreboardType = decltype(scoreboard);
+		if constexpr (std::is_same_v<ScoreboardType, void*>) {
+			if (scoreboard)
+				*reinterpret_cast<int*>(scoreboard) = 0;
+		} else if constexpr (!std::is_same_v<ScoreboardType, std::nullptr_t>) {
+			if (scoreboard)
+				scoreboard->m_bIsEnabled = 0;
 		}
-		return;
-	}
-	}
+	}, GetScoreboard());
 }
 
 bool SAMPAdapter::HookNativeScoreboard(ScoreboardTriggerCallback onTrigger)
@@ -1053,40 +1070,21 @@ void SAMPAdapter::AddChatMessage(uint32_t color, const char* text)
 {
 	if (!g_sampBase || !text)
 		return;
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* chat = sampapi::v037r1::RefChat();
-		if (chat)
-			chat->AddMessage(color, text);
-		return;
-	}
-	case Version::V037_R3: {
-		auto* chat = sampapi::v037r3::RefChat();
-		if (chat)
-			chat->AddMessage(color, text);
-		return;
-	}
-	case Version::V037_R5: {
-		auto* chat = sampapi::v037r5::RefChat();
-		if (chat)
-			chat->AddMessage(color, text);
-		return;
-	}
-	case Version::V03_DL: {
-		auto* chat = sampapi::v03dl::RefChat();
-		if (chat)
-			chat->AddMessage(color, text);
-		return;
-	}
-	default: {
-		void* pChat = GetChat();
-		if (!pChat || !g_fallback.fnAddChatMessage)
-			return;
-		typedef void(__thiscall * AddChatMessage_t)(void*, uint32_t, const char*);
-		reinterpret_cast<AddChatMessage_t>(g_sampBase + g_fallback.fnAddChatMessage)(pChat, color, text);
-		return;
-	}
-	}
+	std::visit([&](auto chat) {
+		using ChatType = decltype(chat);
+		if constexpr (
+			std::is_same_v<ChatType, void*> ||
+			std::is_same_v<ChatType, sampapi::v037r2::CChat*> ||
+			std::is_same_v<ChatType, sampapi::v037r4::CChat*>) {
+			if (chat && g_fallback.fnAddChatMessage) {
+				using AddChatMessage_t = void(__thiscall*)(void*, uint32_t, const char*);
+				reinterpret_cast<AddChatMessage_t>(g_sampBase + g_fallback.fnAddChatMessage)(static_cast<void*>(chat), color, text);
+			}
+		} else if constexpr (!std::is_same_v<ChatType, std::nullptr_t>) {
+			if (chat)
+				chat->AddMessage(color, text);
+		}
+	}, GetChat());
 }
 
 bool SAMPAdapter::SynchronizePlayerPool(PlayerTracker& tracker)
@@ -1094,43 +1092,33 @@ bool SAMPAdapter::SynchronizePlayerPool(PlayerTracker& tracker)
 	if (!g_sampBase)
 		return false;
 	ClientLog(LogLevel::Debug, std::format("Synchronizing player pool with SA-MP memory (version: {})", GetVersionString()));
-	switch (g_version) {
-	case Version::V037_R1: {
-		auto* ng = sampapi::v037r1::RefNetGame();
-		auto* pool = ng ? ng->GetPlayerPool() : nullptr;
-		uint16_t localId = pool ? pool->m_localInfo.m_nId : 0;
-		return SyncPool<sampapi::v037r1::CNetGame, sampapi::v037r1::CPlayerPool>(ng, tracker, localId);
-	}
-	case Version::V037_R2:
-	case Version::V037_R4: {
-		// samp-api does not provide full player pool definitions for 0.3.7-R2 and 0.3.7-R4.
-		// Player pool sync is safely auto-disabled for these versions.
-		static bool loggedR2R4 = false;
-		if (!loggedR2R4) {
-			loggedR2R4 = true;
-			ClientLog(LogLevel::Info, std::format("Player pool synchronization auto-disabled for SA-MP version {}", GetVersionString()));
+	static bool loggedR2R4 = false;
+	return std::visit([&](auto netGame) {
+		using NetGamePointer = decltype(netGame);
+		if constexpr (
+			std::is_same_v<NetGamePointer, std::nullptr_t> ||
+			std::is_same_v<NetGamePointer, void*>) {
+			return false;
+		} else if constexpr (
+			std::is_same_v<NetGamePointer, sampapi::v037r2::CNetGame*> ||
+			std::is_same_v<NetGamePointer, sampapi::v037r4::CNetGame*>) {
+			if (!loggedR2R4) {
+				loggedR2R4 = true;
+				ClientLog(LogLevel::Info, std::format("Player pool synchronization auto-disabled for SA-MP version {}", GetVersionString()));
+			}
+			return false;
+		} else {
+			if (!netGame)
+				return false;
+			using NetGameType = std::remove_pointer_t<NetGamePointer>;
+			auto* pool = netGame->GetPlayerPool();
+			using PlayerPoolType = std::remove_pointer_t<decltype(pool)>;
+			uint16_t localId = 0;
+			if constexpr (std::is_same_v<NetGameType, sampapi::v03dl::CNetGame>)
+				localId = pool ? pool->m_nLocalPlayerId : 0;
+			else
+				localId = pool ? pool->m_localInfo.m_nId : 0;
+			return SyncPool<NetGameType, PlayerPoolType>(netGame, tracker, localId);
 		}
-		return false;
-	}
-	case Version::V037_R3: {
-		auto* ng = sampapi::v037r3::RefNetGame();
-		auto* pool = ng ? ng->GetPlayerPool() : nullptr;
-		uint16_t localId = pool ? pool->m_localInfo.m_nId : 0;
-		return SyncPool<sampapi::v037r3::CNetGame, sampapi::v037r3::CPlayerPool>(ng, tracker, localId);
-	}
-	case Version::V037_R5: {
-		auto* ng = sampapi::v037r5::RefNetGame();
-		auto* pool = ng ? ng->GetPlayerPool() : nullptr;
-		uint16_t localId = pool ? pool->m_localInfo.m_nId : 0;
-		return SyncPool<sampapi::v037r5::CNetGame, sampapi::v037r5::CPlayerPool>(ng, tracker, localId);
-	}
-	case Version::V03_DL: {
-		auto* ng = sampapi::v03dl::RefNetGame();
-		auto* pool = ng ? ng->GetPlayerPool() : nullptr;
-		uint16_t localId = pool ? pool->m_nLocalPlayerId : 0;
-		return SyncPool<sampapi::v03dl::CNetGame, sampapi::v03dl::CPlayerPool>(ng, tracker, localId);
-	}
-	default:
-		return false;
-	}
+	}, GetNetGame());
 }
