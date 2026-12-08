@@ -111,7 +111,7 @@ void SetupVersionOffsets(SAMPAdapter::Version ver)
 		g_fallback.fnEnableRadar = 0x9D3D0;
 		g_fallback.fnAddChatMessage = 0x64630;
 		g_fallback.hostnameOffset = 0x121;
-		g_fallback.playerPoolOffset = 0x3DE;
+		g_fallback.playerPoolOffset = 0x3C5;
 		break;
 
 	case SAMPAdapter::Version::V037_R3:
@@ -699,9 +699,19 @@ const char* SAMPAdapter::GetHostAddress()
 		auto* ng = sampapi::v037r1::RefNetGame();
 		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "<unknown>";
 	}
+	case Version::V037_R2: {
+		auto netGame = GetNetGame();
+		auto* ng = std::get_if<sampapi::v037r2::CNetGame*>(&netGame);
+		return (ng && *ng && (*ng)->m_szHostAddress[0]) ? (*ng)->m_szHostAddress : "<unknown>";
+	}
 	case Version::V037_R3: {
 		auto* ng = sampapi::v037r3::RefNetGame();
 		return (ng && ng->m_szHostAddress[0]) ? ng->m_szHostAddress : "<unknown>";
+	}
+	case Version::V037_R4: {
+		auto netGame = GetNetGame();
+		auto* ng = std::get_if<sampapi::v037r4::CNetGame*>(&netGame);
+		return (ng && *ng && (*ng)->m_szHostAddress[0]) ? (*ng)->m_szHostAddress : "<unknown>";
 	}
 	case Version::V037_R5: {
 		auto* ng = sampapi::v037r5::RefNetGame();
@@ -729,6 +739,15 @@ bool SAMPAdapter::IsLocalServer()
 			return true;
 		return IsPrivateOrLocalHost(ng->m_szHostAddress);
 	}
+	case Version::V037_R2: {
+		auto netGame = GetNetGame();
+		auto* ng = std::get_if<sampapi::v037r2::CNetGame*>(&netGame);
+		if (!ng || !*ng)
+			return false;
+		if ((*ng)->m_bLanMode)
+			return true;
+		return IsPrivateOrLocalHost((*ng)->m_szHostAddress);
+	}
 	case Version::V037_R3: {
 		auto* ng = sampapi::v037r3::RefNetGame();
 		if (!ng)
@@ -736,6 +755,15 @@ bool SAMPAdapter::IsLocalServer()
 		if (ng->m_bLanMode)
 			return true;
 		return IsPrivateOrLocalHost(ng->m_szHostAddress);
+	}
+	case Version::V037_R4: {
+		auto netGame = GetNetGame();
+		auto* ng = std::get_if<sampapi::v037r4::CNetGame*>(&netGame);
+		if (!ng || !*ng)
+			return false;
+		if ((*ng)->m_bLanMode)
+			return true;
+		return IsPrivateOrLocalHost((*ng)->m_szHostAddress);
 	}
 	case Version::V037_R5: {
 		auto* ng = sampapi::v037r5::RefNetGame();

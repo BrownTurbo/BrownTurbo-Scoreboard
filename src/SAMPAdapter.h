@@ -16,7 +16,7 @@
 #pragma pack(push, 1)
 namespace sampapi::v037r2 {
 struct CChat {
-	std::uint8_t pad_0[0x64];
+	std::uint8_t pad_0[0x08];
 	int m_nMode;
 };
 
@@ -24,9 +24,12 @@ struct CGame;
 struct CPlayerPool;
 
 struct CNetGame {
-	std::uint8_t pad_0[0x121];
+	std::uint8_t pad_0[0x20];
+	char m_szHostAddress[257];
 	char m_szHostname[257];
-	std::uint8_t pad_222[0x3DE - 0x222];
+	std::uint8_t pad_222[0x225 - 0x222];
+	BOOL m_bLanMode;
+	std::uint8_t pad_229[0x3C5 - 0x229];
 	void** m_pPools;
 };
 
@@ -51,7 +54,7 @@ struct CDeathWindow {
 
 namespace sampapi::v037r4 {
 struct CChat {
-	std::uint8_t pad_0[0x64];
+	std::uint8_t pad_0[0x08];
 	int m_nMode;
 };
 
@@ -59,9 +62,12 @@ struct CGame;
 struct CPlayerPool;
 
 struct CNetGame {
-	std::uint8_t pad_0[0x131];
+	std::uint8_t pad_0[0x30];
+	char m_szHostAddress[257];
 	char m_szHostname[257];
-	std::uint8_t pad_232[0x3DE - 0x232];
+	std::uint8_t pad_232[0x239 - 0x232];
+	BOOL m_bLanMode;
+	std::uint8_t pad_23D[0x3DE - 0x23D];
 	void** m_pPools;
 };
 
