@@ -569,10 +569,12 @@ bool SAMPAdapter::IsChatInputActive()
 		} else if constexpr (std::is_same_v<ChatType, void*>) {
 			if (!chat)
 				return false;
-			return *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(chat) + 0x64) == 2;
-		} else if constexpr (
-			std::is_same_v<ChatType, sampapi::v037r2::CChat*> ||
-			std::is_same_v<ChatType, sampapi::v037r4::CChat*>) {
+			if (g_version == Version::V037_R2)
+				return static_cast<sampapi::v037r2::CChat*>(chat)->m_nMode == 2;
+			if (g_version == Version::V037_R4)
+				return static_cast<sampapi::v037r4::CChat*>(chat)->m_nMode == 2;
+			return false;
+		} else if constexpr (std::is_same_v<ChatType, sampapi::v037r2::CChat*> || std::is_same_v<ChatType, sampapi::v037r4::CChat*>) {
 			return chat && chat->m_nMode == 2;
 		} else {
 			return chat && chat->GetMode() == 2;
@@ -591,7 +593,11 @@ bool SAMPAdapter::IsDialogActive()
 		} else if constexpr (std::is_same_v<DialogType, void*>) {
 			if (!dialog)
 				return false;
-			return *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(dialog) + 0x28) != 0;
+			if (g_version == Version::V037_R2)
+				return static_cast<sampapi::v037r2::CDialog*>(dialog)->m_bIsActive != FALSE;
+			if (g_version == Version::V037_R4)
+				return static_cast<sampapi::v037r4::CDialog*>(dialog)->m_bIsActive != FALSE;
+			return false;
 		} else {
 			return dialog && dialog->m_bIsActive;
 		}
