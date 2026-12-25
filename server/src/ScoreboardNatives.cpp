@@ -12,7 +12,6 @@
 SCRIPT_API(IsGeoIPDatabaseLoaded, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
 	return comp->isDatabaseLoaded();
@@ -21,7 +20,6 @@ SCRIPT_API(IsGeoIPDatabaseLoaded, bool())
 SCRIPT_API(ReloadGeoIPDatabase, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
 	return comp->reloadDatabase();
@@ -386,7 +384,6 @@ SCRIPT_API(IsPlayerScoreboardClickEnabled, bool(IPlayer& player))
 SCRIPT_API(SetDefaultScoreboardClickEnabled, bool(bool enabled))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->setDefaultScoreboardClickEnabled(enabled);
@@ -395,7 +392,6 @@ SCRIPT_API(SetDefaultScoreboardClickEnabled, bool(bool enabled))
 SCRIPT_API(IsDefaultScoreboardClickEnabled, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->isDefaultScoreboardClickEnabled();
@@ -404,7 +400,6 @@ SCRIPT_API(IsDefaultScoreboardClickEnabled, bool())
 SCRIPT_API(SetDefaultScoreboardDisabled, bool(bool disabled))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->setDefaultScoreboardDisabled(disabled);
@@ -413,7 +408,6 @@ SCRIPT_API(SetDefaultScoreboardDisabled, bool(bool disabled))
 SCRIPT_API(IsDefaultScoreboardDisabled, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->isDefaultScoreboardDisabled();
@@ -422,7 +416,6 @@ SCRIPT_API(IsDefaultScoreboardDisabled, bool())
 SCRIPT_API(SetDefaultScoreboardEnabled, bool(bool enabled))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
 	return comp->setDefaultScoreboardEnabled(enabled);
@@ -431,7 +424,6 @@ SCRIPT_API(SetDefaultScoreboardEnabled, bool(bool enabled))
 SCRIPT_API(IsDefaultScoreboardEnabled, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->isDefaultScoreboardEnabled();
@@ -440,7 +432,6 @@ SCRIPT_API(IsDefaultScoreboardEnabled, bool())
 SCRIPT_API(SetDefaultScoreboardFlagsVisible, bool(bool visible))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->setDefaultScoreboardFlagsVisible(visible);
@@ -449,7 +440,6 @@ SCRIPT_API(SetDefaultScoreboardFlagsVisible, bool(bool visible))
 SCRIPT_API(AreDefaultScoreboardFlagsVisible, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->areDefaultScoreboardFlagsVisible();
@@ -458,7 +448,6 @@ SCRIPT_API(AreDefaultScoreboardFlagsVisible, bool())
 SCRIPT_API(SetDefaultScoreboardHoldMode, bool(bool hold))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->setDefaultScoreboardHoldMode(hold);
@@ -467,7 +456,6 @@ SCRIPT_API(SetDefaultScoreboardHoldMode, bool(bool hold))
 SCRIPT_API(IsDefaultScoreboardHoldMode, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->isDefaultScoreboardHoldMode();
@@ -476,7 +464,6 @@ SCRIPT_API(IsDefaultScoreboardHoldMode, bool())
 SCRIPT_API(SetDefaultScoreboardTitle, bool(const std::string& title))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->setDefaultScoreboardTitle(title);
@@ -485,7 +472,6 @@ SCRIPT_API(SetDefaultScoreboardTitle, bool(const std::string& title))
 SCRIPT_API(GetDefaultScoreboardTitle, bool(std::string& title))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
 	std::string res;
@@ -499,7 +485,6 @@ SCRIPT_API(GetDefaultScoreboardTitle, bool(std::string& title))
 SCRIPT_API(ResetDefaultScoreboardTitle, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->resetDefaultScoreboardTitle();
@@ -508,7 +493,6 @@ SCRIPT_API(ResetDefaultScoreboardTitle, bool())
 SCRIPT_API(SetDefaultScoreboardHostname, bool(const std::string& hostname))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->setDefaultScoreboardHostname(hostname);
@@ -517,7 +501,6 @@ SCRIPT_API(SetDefaultScoreboardHostname, bool(const std::string& hostname))
 SCRIPT_API(GetDefaultScoreboardHostname, bool(std::string& hostname))
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
 	std::string res;
@@ -531,7 +514,6 @@ SCRIPT_API(GetDefaultScoreboardHostname, bool(std::string& hostname))
 SCRIPT_API(ResetDefaultScoreboardHostname, bool())
 {
 	ScoreboardComponent* comp = ScoreboardComponent::compo;
-	ICore* core = ScoreboardComponent::core_;
 	if (!comp)
 		return false;
     return comp->resetDefaultScoreboardHostname();

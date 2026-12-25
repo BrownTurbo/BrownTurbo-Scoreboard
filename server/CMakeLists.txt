@@ -146,6 +146,18 @@ if(DEFINED UNIX)
         -Wformat=2
         -Wtrampolines
         -Wvector-operation-performance
+        -Wno-old-style-cast
+        -Wno-unused-parameter
+        -Wno-attributes
+        -Wno-ignored-qualifiers
+        -Wno-sign-compare
+        -Wno-volatile
+        -Wno-type-limits
+        -Wno-format-zero-length
+        -Wno-array-bounds
+        -Wno-stringop-overread
+        -Wno-stringop-overflow
+        -Wno-stringop-truncation
     )
     target_link_options(${PLUGIN_NAME} PRIVATE
         -m32
